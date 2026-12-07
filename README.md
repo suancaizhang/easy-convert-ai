@@ -5,11 +5,12 @@ AI 驱动的在线文档转换平台，支持 PDF、Office 文件与图片转换
 ## 文档入口与当前状态
 
 - [全项目审查、整改状态与验证证据](docs/issues/04-project-audit-2026-09-12.md)：严重问题修复、回归结果和未关闭风险。
+- [架构、核心数据流与性能瓶颈分析](docs/architecture-performance-review-2026-12-07.md)：架构图、任务数据流、性能风险、优化顺序与压测建议。
 - [部署、迁移与故障恢复](DEPLOYMENT.md)：Docker/WSL 配置、六服务启动、004 迁移及回退要求。
 - [任务归属、持久化投递与产物列表](docs/adr/0004-task-ownership-delivery-and-artifacts.md)：权限、计费、派发和恢复契约。
 - [多文件主文档决策](docs/adr/0001-multi-file-task-document-id-anchor.md)、[OCR 输出格式决策](docs/adr/0002-ocr-single-task-type-with-output-format-param.md)、[游客使用策略](docs/adr/0003-guest-unrestricted-except-ocr.md)、[微信小程序参赛端决策](docs/adr/0005-wechat-miniprogram-contest-entry.md)。
 
-2026-10-03 整改验证：隔离PostgreSQL下API/迁移/生命周期47项、Worker23项、Web38项、小程序8项测试通过；Web生产构建及小程序干净安装后的weapp构建通过。真实分进程转换、桌面/移动浏览器结果访问及PDF/DOCX/图片预览已验证。Python依赖审计无已知漏洞；Web生产audit为0，小程序生产audit仍有4项Swiper关联告警（当前weapp包不含该模块）。**真实微信、收费云OCR、Docker/CloudBase部署尚未验收，不代表已获上线批准。** 详细环境与证据边界以审查记录为准。
+截至2026-10-03的整改验证：隔离PostgreSQL下API/迁移/生命周期47项、Worker23项、Web38项、小程序8项测试通过；Web生产构建及小程序干净安装后的weapp构建通过。真实分进程转换、桌面/移动浏览器结果访问及PDF/DOCX/图片预览已验证。Python依赖审计无已知漏洞；Web生产audit为0，小程序生产audit仍有4项Swiper关联告警（当前weapp包不含该模块）。**真实微信、收费云OCR、Docker/CloudBase部署尚未验收，不代表已获上线批准。** 详细环境与证据边界以审查记录为准。
 
 ## 功能与限制
 
@@ -51,6 +52,15 @@ AI 驱动的在线文档转换平台，支持 PDF、Office 文件与图片转换
 - `result_paths` 是有序JSONB数组；普通下载取首个产物，分页接口读取其他产物，没有打包下载契约。
 - API/Worker共享 `RESULT_DIR`，默认 `/tmp/results`。数据库迁移不负责搬运旧容器中的文件。
 
+当前队列虽然区分 `default` 和 `office`，但默认 Worker 并发为2，逻辑队列隔离不等于资源级隔离。OCR同步轮询和Office转换等长任务可能占满执行槽位，使普通PDF或图片任务排队；生产部署应根据负载拆分Worker并设置独立并发、资源限制和队列告警。详见[性能分析报告](docs/architecture-performance-review-2026-12-07.md)。
+
+### 性能与容量边界
+
+- OCR 当前是同步提交、轮询、下载和本地渲染的一体化长任务，不应按普通短任务估算延迟。
+- 任务状态以PostgreSQL为权威来源，处理中的任务还会读取Redis进度；高频前端轮询会同时放大API、数据库和Redis请求量。
+- PDF/DOCX预览可能下载完整结果文件，多页图片预览可能逐页请求多个产物；大文件和移动端场景需要关注浏览器内存峰值。
+- 当前没有生产级监控和容量基准；上线前应观测队列等待、Worker槽位、数据库锁等待、连接池、Redis延迟、转换器RSS/CPU和共享卷I/O。
+
 ## Docker 快速启动
 
 需要 Docker 与 Docker Compose v2。
@@ -61,6 +71,8 @@ cp .env.example .env
 # 以及用户浏览器能访问的NEXT_PUBLIC_API_URL；不要沿用示例凭据。
 docker compose up --build
 ```
+
+上述命令以前台方式启动，适合开发时直接观察日志；长期运行或生产环境可使用 `docker compose up -d --build`，再通过 `docker compose logs --tail=100 api dispatcher worker` 查看服务日志。
 
 |入口|本机地址|
 |---|---|
