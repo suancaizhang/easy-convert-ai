@@ -163,8 +163,10 @@ def main():
             passed(f'HTTP upload -> DB -> dispatcher -> Celery -> download: {kind}')
 
         preserved_task, preserved_hash = completed[0]
-        for token in ('', tokens[1]):
-            assert client.get(f'/api/tasks/{preserved_task}/download', headers={'Authorization': f'Bearer {token}'}).status_code in (401, 403)
+        download = f'/api/tasks/{preserved_task}/download'
+        with httpx.Client(base_url=client.base_url, timeout=35) as visitor:
+            assert visitor.get(download).status_code == 401
+            assert visitor.get(download, headers={'Authorization': f'Bearer {tokens[1]}'}).status_code == 403
         passed('private artifact access denied to other identities')
 
         # Ensure the exact backup script refuses a busy queue and restores only
