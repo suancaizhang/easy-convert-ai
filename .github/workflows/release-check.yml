@@ -1,0 +1,94 @@
+name: Release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: audit
+          POSTGRES_PASSWORD: isolated-test-only
+          POSTGRES_DB: easyconvert_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd 'pg_isready -U audit -d easyconvert_test'
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      JWT_SECRET: isolated-ci-test-secret-not-for-production
+      DATABASE_URL: postgresql://audit:isolated-test-only@127.0.0.1:5432/easyconvert_test
+      TEST_DATABASE_URL: postgresql://audit:isolated-test-only@127.0.0.1:5432/easyconvert_test
+      PYTHONPATH: ${{ github.workspace }}/api:${{ github.workspace }}/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk postgresql-client
+      - run: pip install -r api/requirements.txt -r worker/requirements-test.txt
+      - run: pip check
+      - run: python scripts/sync_task_types.py --check
+      - run: cd api && alembic upgrade head
+      - run: python -m unittest discover -s tests -v
+      - run: python -m unittest discover -s api/tests -v
+      - run: python -m unittest discover -s worker/tests -v
+      - name: Check storage, service wiring and build-time configuration
+        env:
+          API_DOMAIN: release-check.example.invalid
+        run: |
+          cp .env.example .env
+          docker compose config --format json | python scripts/check_deployment.py
+          docker compose --env-file .env -f deploy/singlehost/compose.yml config --format json | python scripts/check_deployment.py --singlehost
+      - run: docker build -t easyconvert-api ./api && docker build -t easyconvert-worker ./worker
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm, cache-dependency-path: web/package-lock.json}
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: npm test -- --maxWorkers=2
+      - name: Build and check the browser API address
+        run: |
+          npm run build
+          grep -rFq --include='*.js' -- "$NEXT_PUBLIC_API_URL" .next/static/chunks
+        env:
+          NEXT_PUBLIC_API_URL: https://release-check.example.invalid
+  miniprogram:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: miniprogram
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm, cache-dependency-path: miniprogram/package-lock.json}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npx tsc --noEmit
+      - run: npm run build:release
+        env:
+          TARO_APP_API_BASE: https://release-check.example.invalid
+  docker-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install -r worker/requirements-test.txt
+      - run: python scripts/docker_acceptance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-acceptance-evidence
+          include-hidden-files: true
+          path: |
+            .scratch/docker-acceptance-*/report.json
+            .scratch/docker-acceptance-*/*.log
+            .scratch/docker-acceptance-*/last-command-error.txt
