@@ -31,4 +31,6 @@ class OfficeReleaseTests(unittest.TestCase):
                     result = convert_office_pdf(str(root / filename), str(root))
                     with fitz.open(result.output_path) as pdf:
                         self.assertGreater(len(pdf), 0)
-                        self.assertIn(marker, ''.join(page.get_text() for page in pdf))
+                        # Font metrics can wrap slide titles differently across platforms.
+                        text = ' '.join(page.get_text() for page in pdf)
+                        self.assertIn(marker, ' '.join(text.split()))

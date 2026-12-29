@@ -150,7 +150,8 @@ def main():
                 with fitz.open(stream=output.content, filetype='pdf') as converted:
                     assert len(converted) > 0
                     if kind in ('word_to_pdf', 'excel_to_pdf', 'ppt_to_pdf'):
-                        assert 'OFFICE ACCEPTANCE' in ''.join(page.get_text() for page in converted)
+                        text = ' '.join(page.get_text() for page in converted)
+                        assert 'OFFICE ACCEPTANCE' in ' '.join(text.split())
             elif extension == 'docx':
                 assert 'ACCEPTANCE PAGE' in '\n'.join(p.text for p in Document(io.BytesIO(output.content)).paragraphs)
             elif extension == 'txt':
