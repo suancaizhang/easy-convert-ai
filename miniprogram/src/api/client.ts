@@ -6,6 +6,13 @@ export const API_BASE: string = (process.env.TARO_APP_API_BASE || 'http://127.0.
 
 const LOGIN_PATH = '/api/auth/wechat/login'
 
+export class ApiError extends Error {
+  constructor(message: string, public statusCode: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 interface RequestOptions {
   path: string
   method?: 'GET' | 'POST' | 'DELETE'
@@ -39,5 +46,5 @@ export async function request<T>({ path, method = 'GET', data }: RequestOptions)
   if (res.statusCode >= 200 && res.statusCode < 300) return res.data as T
 
   if (path !== LOGIN_PATH) handleUnauthorized(res.statusCode)
-  throw new Error(errorMessage(res.data, '请求失败，请稍后再试'))
+  throw new ApiError(errorMessage(res.data, '请求失败，请稍后再试'), res.statusCode)
 }

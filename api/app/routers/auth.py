@@ -10,6 +10,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models import User
 from app.wechat import code2openid
+from app.rate_limits import auth_rate_limit
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -54,7 +55,7 @@ class UserResponse(BaseModel):
         from_attributes = True
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(auth_rate_limit)])
 def register(body: RegisterRequest, db: Session = Depends(get_db)):
     if len(body.password) < 6:
         raise HTTPException(status_code=400, detail="密码长度不能少于6位")
@@ -69,7 +70,7 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
     return TokenResponse(access_token=token)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
 def login(body: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == body.email).first()
     if not user or not user.password_hash:
@@ -80,7 +81,7 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     return TokenResponse(access_token=token)
 
 
-@router.post("/wechat/login", response_model=TokenResponse)
+@router.post("/wechat/login", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
 def wechat_login(body: WechatLoginRequest, db: Session = Depends(get_db)):
     """小程序端：wx.login 拿 code，服务端换取 openid 并登录/注册。"""
     openid = code2openid(body.code)

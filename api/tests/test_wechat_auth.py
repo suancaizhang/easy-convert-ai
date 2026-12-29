@@ -66,7 +66,7 @@ class WechatAuthTests(unittest.TestCase):
     def setUp(self):
         from sqlalchemy import text
         with self.session_factory() as db:
-            db.execute(text("TRUNCATE tasks, documents, users CASCADE"))
+            db.execute(text("TRUNCATE ocr_daily_usage, file_deletions, tasks, documents, users CASCADE"))
 
     def login(self, code="wx-code", avatar=None):
         body = {"code": code}

@@ -1,4 +1,22 @@
 import { defineConfig, type UserConfigExport } from '@tarojs/cli'
+import fs from 'node:fs'
+import path from 'node:path'
+
+class ReleaseModuleAudit {
+  apply(compiler: any) {
+    compiler.hooks.done.tap('ReleaseModuleAudit', (stats: any) => {
+      const names = new Set<string>()
+      const visit = (module: any) => {
+        names.add(module.identifier().replace(/\\/g, '/'))
+        if (module.modules) for (const child of module.modules) visit(child)
+      }
+      for (const chunk of stats.compilation.chunks) {
+        for (const module of stats.compilation.chunkGraph.getChunkModulesIterable(chunk)) visit(module)
+      }
+      fs.writeFileSync(path.resolve(__dirname, '../.release-modules.json'), JSON.stringify([...names].sort(), null, 2))
+    })
+  }
+}
 
 export default defineConfig(async (): Promise<UserConfigExport> => {
   const config: UserConfigExport = {
@@ -26,6 +44,9 @@ export default defineConfig(async (): Promise<UserConfigExport> => {
     },
     cache: { enable: false },
     mini: {
+      webpackChain(chain) {
+        if (process.env.TARO_RELEASE_AUDIT === '1') chain.plugin('release-module-audit').use(ReleaseModuleAudit)
+      },
       postcss: {
         pxtransform: { enable: true, config: {} },
         cssModules: { enable: false },

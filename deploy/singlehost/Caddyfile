@@ -1,0 +1,12 @@
+{$API_DOMAIN} {
+    request_body {
+        max_size 21MB
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    @webAuth path /api/auth/register /api/auth/login
+    respond @webAuth 404
+    reverse_proxy api:8000
+}

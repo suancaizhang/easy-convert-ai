@@ -10,6 +10,7 @@ import io
 import os
 import re
 import uuid
+import tempfile
 
 import httpx
 import fitz  # PyMuPDF
@@ -19,7 +20,8 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from PIL import Image
 
 from worker.converters import ConvertResult, DocumentConverter, OutputFormat
-from worker.services.paddle_vl import PaddleVLService, OcrPage, OcrJobStore
+from worker.services.paddle_vl import PaddleVLService, OcrPage, OcrJobStore, OcrResult
+from worker.converters.resource_limits import PixelBudget
 
 
 class OcrToWordConverter(DocumentConverter):
@@ -43,9 +45,7 @@ class OcrToWordConverter(DocumentConverter):
         Returns:
             ConvertResult
         """
-        token = os.environ.get("PADDLE_OCR_TOKEN", "")
-        if not token:
-            raise ValueError("PADDLE_OCR_TOKEN not configured")
+        token = os.environ.get("PADDLEOCR_ACCESS_TOKEN") or os.environ.get("PADDLE_OCR_TOKEN", "")
 
         output_format = (params or {}).get("output_format", "docx")
 
@@ -54,14 +54,63 @@ class OcrToWordConverter(DocumentConverter):
         if os.path.splitext(input_path)[1].lower() == ".pdf":
             with fitz.open(input_path) as source:
                 source_pages = len(source)
+                if source.needs_pass:
+                    raise ValueError('请先解除 PDF 密码保护')
+                if source_pages > int(os.getenv('OCR_MAX_PAGES', '100')):
+                    raise ValueError('OCR 页数超过限制，请拆分后处理')
+                # Pure text PDFs need no remote recognition. Mixed scanned/text
+                # pages still use the cloud, so a small caption cannot hide a scan.
+                native_text = [page.get_text(sort=True).strip() for page in source]
+                pure_text = all(native_text) and not any(page.get_images() for page in source)
         else:
             with Image.open(input_path) as source:
                 source_pages = getattr(source, "n_frames", 1)
         if source_pages < 1:
             raise ValueError("OCR source has no pages")
+        if source_pages > int(os.getenv('OCR_MAX_PAGES', '100')):
+            raise ValueError('OCR 页数超过限制，请拆分后处理')
+        if os.path.splitext(input_path)[1].lower() == '.pdf' and pure_text and not getattr(job_store, 'has_submission', lambda: False)():
+            if output_format == 'docx':
+                from worker.converters.pdf_to_word import PdfToWordConverter
+                return PdfToWordConverter().convert(input_path, output_dir)
+            if output_format == 'searchable_pdf':
+                import shutil
+                output_path = os.path.join(output_dir, f'{uuid.uuid4()}.pdf')
+                shutil.copyfile(input_path, output_path)
+                return ConvertResult(output_path=output_path, file_size=os.path.getsize(output_path), page_count=source_pages, metadata={'engine': 'pymupdf'})
+            result = self._build_txt(OcrResult([OcrPage(i + 1, text) for i, text in enumerate(native_text)], source_pages), output_dir)
+            result.metadata = {'engine': 'pymupdf'}
+            return result
+        if not token:
+            raise ValueError('PADDLEOCR_ACCESS_TOKEN / PADDLE_OCR_TOKEN not configured')
+        if os.path.splitext(input_path)[1].lower() != '.pdf':
+            with Image.open(input_path) as image:
+                PixelBudget().add(image.width, image.height)
 
         service = PaddleVLService(token=token)
-        result = service.ocr_file(input_path, job_store=job_store)
+        legacy_job = getattr(job_store, 'uses_legacy_job', lambda: False)()
+        if source_pages > 25 and not legacy_job:
+            if not hasattr(job_store, 'for_chunk'):
+                raise ValueError('Durable OCR chunk storage is required')
+            result = OcrResult()
+            with fitz.open(input_path) as source, tempfile.TemporaryDirectory(dir=output_dir) as chunks:
+                for start in range(0, source_pages, 25):
+                    end = min(start + 25, source_pages)
+                    chunk_path = os.path.join(chunks, f'{start}.pdf')
+                    with fitz.open() as chunk:
+                        chunk.insert_pdf(source, from_page=start, to_page=end - 1)
+                        chunk.save(chunk_path)
+                    partial = service.ocr_file(chunk_path, job_store=job_store.for_chunk(start // 25))
+                    if partial.total_pages != end - start or len(partial.pages) != end - start:
+                        raise RuntimeError('OCR chunk page count does not match source')
+                    for index, page in enumerate(partial.pages, start=1):
+                        if page.page_num != index:
+                            raise RuntimeError('OCR chunk page order does not match source')
+                        result.pages.append(OcrPage(start + index, page.markdown_text, page.images))
+                    os.remove(chunk_path)
+            result.total_pages = len(result.pages)
+        else:
+            result = service.ocr_file(input_path, job_store=job_store)
         if len(result.pages) != source_pages or result.total_pages != source_pages:
             raise RuntimeError("OCR page count does not match the source document")
         if any(page.page_num != index for index, page in enumerate(result.pages, start=1)):

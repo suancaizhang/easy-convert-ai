@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react'
-import Taro, { useLoad } from '@tarojs/taro'
+import Taro from '@tarojs/taro'
 import { Button, Text, View } from '@tarojs/components'
 import { wechatLogin } from '../../api'
 import { setToken } from '../../utils/storage'
-import { wxLogin } from '../../utils/wechat'
+import { wxLogin, requirePrivacy } from '../../utils/wechat'
 import './index.scss'
 
 export default function Login() {
@@ -15,6 +15,7 @@ export default function Login() {
     setBusy(true)
     setError('')
     try {
+      await requirePrivacy()
       const code = await wxLogin()
       const { access_token } = await wechatLogin(code)
       setToken(access_token)
@@ -26,10 +27,6 @@ export default function Login() {
     }
   }, [busy])
 
-  useLoad(() => {
-    doLogin()
-  })
-
   return (
     <View className='page login'>
       <View className='hero card'>
@@ -40,6 +37,10 @@ export default function Login() {
         {busy ? '正在登录…' : '微信一键登录'}
       </Button>
       {error ? <Text className="login-error">{error}</Text> : null}
+      <View className='card'>
+        <Text>登录用于隔离你的文件和转换记录。OCR 将把所选文件提交至 PaddleOCR-VL 官方线上服务处理。</Text>
+        <Button onClick={() => Taro.openPrivacyContract({ fail: () => setError('隐私保护指引暂不可用，请稍后重试') })}>查看隐私保护指引</Button>
+      </View>
     </View>
   )
 }

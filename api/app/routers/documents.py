@@ -3,16 +3,19 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File, Form
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.database import get_db
 from app.deps import get_optional_user, require_owner
 from app.task_service import has_unresolved_ocr_submission, valid_result_path
 from app.models import User, Document, Task
 from app.upload_limits import MAX_FILE_SIZE
+from app.config import settings
+from app.file_types import detect_file_type
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -45,19 +48,30 @@ class DocumentResponse(BaseModel):
 @router.post("/upload", response_model=DocumentResponse)
 def upload_file(
     file: UploadFile = File(...),
+    original_filename: str | None = Form(default=None),
     current_user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    if file.content_type not in ALLOWED_TYPES:
+    if current_user is None and not settings.allow_guest_uploads:
+        raise HTTPException(401, '请先登录后上传文件')
+    if file.content_type not in {*ALLOWED_TYPES, 'application/octet-stream', None, ''}:
         raise HTTPException(status_code=400, detail="不支持的文件格式")
 
-    file_ext = ALLOWED_TYPES[file.content_type]
     file_id = uuid.uuid4()
-    filename = file.filename or f"upload.{file_ext}"
+    filename = original_filename or file.filename or 'upload'
     if len(filename) > 255:
         raise HTTPException(status_code=400, detail="文件名不能超过 255 个字符")
+    filename = filename.replace('\\', '/').rsplit('/', 1)[-1]
+    if not filename or any(ord(char) < 32 for char in filename):
+        raise HTTPException(400, '文件名无效')
     if file.size is not None and file.size > MAX_FILE_SIZE:
         raise HTTPException(status_code=413, detail="文件大小超过 20MiB 限制")
+    file_ext = detect_file_type(file)
+    if current_user and settings.max_user_storage_mb:
+        db.query(User).filter(User.id == current_user.id).with_for_update().one()
+        used = db.query(func.coalesce(func.sum(Document.file_size), 0)).filter(Document.user_id == current_user.id).scalar()
+        if used + (file.size if file.size is not None else MAX_FILE_SIZE) > settings.max_user_storage_mb * 1024 * 1024:
+            raise HTTPException(429, '文件空间不足，请删除历史文件后重试')
 
     if current_user:
         upload_dir = os.path.join(UPLOAD_DIR, str(current_user.id))
@@ -146,10 +160,12 @@ def delete_document(
             files_to_remove.update(path for path in task.result_paths if valid_result_path(path))
 
     db.query(Task).filter(Task.document_id == document_id).delete(synchronize_session=False)
+    from app.retention import enqueue_files
+    enqueue_files(db, files_to_remove)
     db.delete(doc)
     db.commit()
 
-    # 清理物理文件（不阻塞接口，失败不回滚）
+    # The durable intent remains until the cleanup service confirms deletion.
     for path in files_to_remove:
         try:
             if os.path.exists(path):

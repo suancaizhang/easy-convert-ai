@@ -25,6 +25,7 @@ from worker.converters.pdf_split import PdfSplitConverter
 from worker.converters.pdf_compress import PdfCompressConverter
 from worker.converters.pdf_rotate import PdfRotateConverter
 from worker.converters.pdf_watermark import PdfWatermarkConverter
+from worker.converters.resource_limits import MAX_OUTPUT_BYTES
 
 logger = logging.getLogger(__name__)
 CONVERTER_MAP = {
@@ -89,6 +90,36 @@ class _OcrJobStore:
         self.task.ocr_job_state = "submitted"
         self.db.commit()
 
+    def for_chunk(self, index: int):
+        return _OcrChunkStore(self.db, self.task, str(index))
+
+    def uses_legacy_job(self):
+        return bool(self.task.ocr_job_id and not self.task.ocr_jobs)
+
+    def has_submission(self):
+        return bool(self.task.ocr_job_state or self.task.ocr_job_id or self.task.ocr_jobs)
+
+
+class _OcrChunkStore(_OcrJobStore):
+    def __init__(self, db, task, key):
+        super().__init__(db, task)
+        self.key = key
+
+    def begin_submission(self):
+        jobs = self.task.ocr_jobs or {}
+        if self.key in jobs:
+            return jobs[self.key]
+        if self.task.ocr_job_state not in {None, 'submitted'}:
+            raise OcrSubmissionUncertain('OCR chunk submission requires reconciliation')
+        self.task.ocr_job_state = 'submitting'
+        self.task.ocr_job_id = None
+        self.db.commit()
+        return None
+
+    def record_job(self, job_id):
+        self.task.ocr_jobs = {**(self.task.ocr_jobs or {}), self.key: job_id}
+        super().record_job(job_id)
+
 
 def _execute_conversion(db, execution, task_id: UUID) -> None:
     output_dir = None
@@ -100,13 +131,27 @@ def _execute_conversion(db, execution, task_id: UUID) -> None:
         task.status = "processing"
         task.error_message = None
         task.error_code = None
+        task.execution_attempts = (task.execution_attempts or 0) + 1
         db.commit()
         if task.task_type == "ocr_to_word" and (
-            task.ocr_job_state in {"submitting", "uncertain"}
+            task.ocr_job_state not in {None, "submitted"}
             or (task.ocr_job_state == "submitted" and not task.ocr_job_id)
             or (task.ocr_job_state is None and task.ocr_job_id is not None)
         ):
             raise OcrSubmissionUncertain("OCR submission outcome requires reconciliation")
+        if task.task_type == 'ocr_to_word' and task.ocr_jobs is not None and not isinstance(task.ocr_jobs, dict):
+            raise OcrSubmissionUncertain('Invalid OCR chunk records require reconciliation')
+        if task.task_type == 'ocr_to_word' and task.ocr_jobs:
+            jobs = task.ocr_jobs
+            if (not isinstance(jobs, dict) or
+                set(jobs) != {str(i) for i in range(len(jobs))} or
+                any(not isinstance(value, str) or not value.strip() or len(value) > 255 for value in jobs.values()) or
+                task.ocr_job_state != 'submitted' or task.ocr_job_id != jobs[str(len(jobs) - 1)]):
+                raise OcrSubmissionUncertain('OCR chunk records require reconciliation')
+        if task.execution_attempts > execution.max_retries + 1:
+            # Hard timeouts/OOM kill bypass the normal retry handler. Count
+            # committed execution starts so broker redelivery cannot loop forever.
+            raise ValueError('任务执行中断次数超过限制，请缩小文件后重试')
         converter_cls = CONVERTER_MAP.get(task.task_type)
         if converter_cls is None:
             raise ValueError("不支持的转换类型")
@@ -128,6 +173,8 @@ def _execute_conversion(db, execution, task_id: UUID) -> None:
                             os.path.commonpath([os.path.realpath(output_dir), os.path.realpath(path)]) != os.path.realpath(output_dir)
                             for path in paths):
             raise ValueError("转换未生成有效结果文件")
+        if sum(os.path.getsize(path) for path in paths) > MAX_OUTPUT_BYTES:
+            raise ValueError('输出文件超过安全大小限制，请分批处理')
         task.result_paths = paths
         if result.metadata and "engine" in result.metadata:
             task.actual_engine = result.metadata["engine"]

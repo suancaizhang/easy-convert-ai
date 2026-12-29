@@ -138,20 +138,27 @@ class PaddleVLService:
             RuntimeError: job 失败
             TimeoutError: 超过最大等待时间
         """
-        start_time = time.time()
+        start_time = time.monotonic()
 
         while True:
-            elapsed = time.time() - start_time
+            elapsed = time.monotonic() - start_time
             if elapsed > POLL_TIMEOUT:
                 raise TimeoutError(
                     f"PaddleVL job {job_id} timed out after {POLL_TIMEOUT}s"
                 )
 
-            resp = httpx.get(
-                f"{JOB_URL}/{job_id}",
-                headers=self._headers,
-                timeout=30,
-            )
+            try:
+                resp = httpx.get(
+                    f"{JOB_URL}/{job_id}",
+                    headers=self._headers,
+                    timeout=min(30, max(1, POLL_TIMEOUT - elapsed)),
+                )
+            except httpx.TransportError:
+                time.sleep(POLL_INTERVAL)
+                continue
+            if resp.status_code == 429 or resp.status_code >= 500:
+                time.sleep(POLL_INTERVAL)
+                continue
 
             if resp.status_code != 200:
                 raise RuntimeError(

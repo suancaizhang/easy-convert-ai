@@ -29,7 +29,7 @@ class PdfMergeConverter(DocumentConverter):
                     append_image(merged, path, budget)
                 else:
                     with fitz.open(path) as doc:
-                        merged.insert_pdf(doc)
+                        merged.insert_pdf(doc, widgets=True)
             merged.save(output_path)
             page_count = len(merged)
 

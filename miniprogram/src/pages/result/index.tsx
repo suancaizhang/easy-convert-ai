@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Taro, { useRouter } from '@tarojs/taro'
 import { Button, Text, View } from '@tarojs/components'
 import { downloadTaskFile, taskPages, taskStatus } from '../../api'
+import { ApiError } from '../../api/client'
 import { STATUS_TEXT, TASK_LABEL } from '../../conversions'
 import { openDocument, previewImages, readTextFile } from '../../utils/wechat'
 import type { PagesInfo, TaskStatus } from '../../types'
@@ -18,13 +19,22 @@ export default function Result() {
   const [pages, setPages] = useState<PagesInfo | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
   const timer = useRef<NodeJS.Timeout>()
 
   useEffect(() => {
     let alive = true
+    let failures = 0
+    const started = Date.now()
+    setError('')
+    setStatus(null)
+    setPages(null)
+    setText('')
 
     const tick = async () => {
       let finished = false
+      if (!taskId) { setError('缺少任务编号，请从历史记录重新打开'); return }
       try {
         const s = await taskStatus(taskId)
         if (!alive) return
@@ -37,8 +47,15 @@ export default function Result() {
         } else if (s.status === 'failed') {
           finished = true
         }
+        failures = 0
       } catch (e) {
-        if (alive) Taro.showToast({ title: (e as Error).message, icon: 'none' })
+        failures += 1
+        finished = (e instanceof ApiError && [400, 401, 403, 404, 410, 422].includes(e.statusCode)) || failures >= 3
+        if (alive && finished) setError((e as Error).message || '连接失败，请重试')
+      }
+      if (alive && !finished && Date.now() - started > 10 * 60 * 1000) {
+        finished = true
+        setError('等待时间较长，已暂停刷新。任务仍可在后台处理，请稍后查看历史记录。')
       }
       if (alive && !finished) {
         timer.current = setTimeout(tick, POLL_INTERVAL)
@@ -50,7 +67,7 @@ export default function Result() {
       alive = false
       clearTimeout(timer.current)
     }
-  }, [taskId])
+  }, [taskId, retry])
 
   const renderText = async (pageIndex?: number) => {
     const tmp = await downloadTaskFile(taskId, pageIndex)
@@ -85,8 +102,9 @@ export default function Result() {
 
   return (
     <View className='page'>
+      {error && <View className='card'><Text>{error}</Text><Button onClick={() => setRetry(value => value + 1)}>重新查询</Button></View>}
       {!status ? (
-        <Text className='empty'>加载中…</Text>
+        <Text className='empty'>{error ? '暂时无法获取任务状态' : '加载中…'}</Text>
       ) : (
         <View className='card status-card'>
           <Text className='status-label'>

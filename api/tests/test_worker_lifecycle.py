@@ -33,7 +33,7 @@ class WorkerLifecycleTests(unittest.TestCase):
                 pdf.new_page(width=30, height=30)
             pdf.save(source)
         with SessionLocal() as db:
-            db.execute(text("TRUNCATE tasks, documents, users CASCADE"))
+            db.execute(text("TRUNCATE ocr_daily_usage, file_deletions, tasks, documents, users CASCADE"))
             now = datetime.now(timezone.utc)
             db.add(User(id=self.user_id, role="free", daily_quota_used=1, quota_reset_at=now))
             db.flush()
@@ -89,6 +89,45 @@ class WorkerLifecycleTests(unittest.TestCase):
         status, paths, refunded, used = self.snapshot()
         self.assertEqual((status, refunded, used), ("success", False, 1))
         self.assertIn("page 9", Path(paths[0]).read_text())
+
+    def test_chunked_ocr_retry_resumes_each_known_job_without_new_submits(self):
+        import fitz
+        from celery.exceptions import Retry
+        from worker import tasks
+        from worker.services.paddle_vl import OcrPage, OcrResult, PaddleVLService
+        self.configure_ocr()
+        source = Path(self.directory.name) / 'source.pdf'
+        with fitz.open() as pdf:
+            for _ in range(51):
+                pdf.new_page(width=30, height=30)
+            pdf.save(source)
+        submits, polls = [], []
+
+        def submit(path):
+            with fitz.open(path) as pdf:
+                submits.append(len(pdf))
+            return f'job-{len(submits)}'
+
+        def poll(job):
+            polls.append(job)
+            if job == 'job-2' and polls.count(job) == 1:
+                raise TimeoutError('interrupted second chunk')
+            return job
+
+        def fetch(job):
+            total = submits[int(job.split('-')[1]) - 1]
+            return OcrResult([OcrPage(i + 1, f'{job} page {i + 1}') for i in range(total)], total)
+
+        with patch.object(PaddleVLService, '_submit_file', side_effect=submit), \
+             patch.object(PaddleVLService, '_poll_until_done', side_effect=poll), \
+             patch.object(PaddleVLService, '_fetch_result', side_effect=fetch):
+            with self.assertRaises(Retry):
+                tasks._run_conversion(self.execution(), str(self.task_id))
+            tasks._run_conversion(self.execution(), str(self.task_id))
+        self.assertEqual(submits, [25, 25, 1])
+        status, paths, refunded, used = self.snapshot()
+        self.assertEqual((status, refunded, used), ('success', False, 1))
+        self.assertIn('job-3 page 1', Path(paths[0]).read_text(encoding='utf-8'))
 
     def test_unknown_ocr_submit_is_terminal_without_refund_or_resubmit(self):
         from worker import tasks
@@ -330,6 +369,30 @@ class WorkerLifecycleTests(unittest.TestCase):
             db.commit()
         tasks._run_conversion(self.execution(), str(self.task_id))
         self.assertEqual(self.snapshot()[0:2], ("failed", []))
+
+    def test_repeated_hard_crashes_are_bounded_and_settled_once(self):
+        from worker import tasks
+        from worker.models import Task
+        with self.db_factory() as db:
+            task = db.get(Task, self.task_id)
+            task.status = 'processing'; task.execution_attempts = 4
+            db.commit()
+        with patch.object(tasks.PdfToImageConverter, 'convert', side_effect=AssertionError('must not run again')):
+            tasks._run_conversion(self.execution(), str(self.task_id))
+        self.assertEqual(self.snapshot(), ('failed', [], True, 0))
+        tasks._run_conversion(self.execution(), str(self.task_id))
+        self.assertEqual(self.snapshot(), ('failed', [], True, 0))
+
+    def test_uncertain_ocr_is_not_refunded_at_execution_limit(self):
+        from worker import tasks
+        from worker.models import Task
+        self.configure_ocr()
+        with self.db_factory() as db:
+            task = db.get(Task, self.task_id)
+            task.status = 'processing'; task.execution_attempts = 4; task.ocr_job_state = 'submitting'
+            db.commit()
+        tasks._run_conversion(self.execution(), str(self.task_id))
+        self.assertEqual(self.snapshot(), ('failed', [], False, 1))
 
     def test_retry_propagates_without_refund_then_final_failure_refunds_once(self):
         from celery.exceptions import Retry

@@ -87,10 +87,12 @@ class Task(Base):
     actual_engine: Mapped[str | None] = mapped_column(String(30))
     ocr_job_state: Mapped[str | None] = mapped_column(String(20))
     ocr_job_id: Mapped[str | None] = mapped_column(String(255))
+    ocr_jobs: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     status: Mapped[str] = mapped_column(
         String(20), default="waiting", server_default="waiting"
     )
     retry_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    execution_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), index=True)
     quota_date: Mapped[date | None] = mapped_column(Date)
     quota_refunded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
@@ -108,3 +110,19 @@ class Task(Base):
     )
 
     document: Mapped["Document"] = relationship(back_populates="tasks")
+
+
+class FileDeletion(Base):
+    __tablename__ = "file_deletions"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    path: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_error: Mapped[str | None] = mapped_column(String(64))
+
+
+class OcrDailyUsage(Base):
+    __tablename__ = 'ocr_daily_usage'
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    admitted_tasks: Mapped[int] = mapped_column(Integer, default=0, server_default='0')

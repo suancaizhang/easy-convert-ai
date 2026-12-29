@@ -24,11 +24,11 @@ export function fetchQuota(): Promise<QuotaStatus> {
   return request<QuotaStatus>({ path: '/api/quota/status' })
 }
 
-export async function uploadDocument(filePath: string): Promise<UploadResponse> {
+export async function uploadDocument(filePath: string, filename?: string): Promise<UploadResponse> {
   const url = `${API_BASE}/api/documents/upload`
   const res = await uploadFile(filePath, url, {
     Authorization: `Bearer ${getToken() || ''}`,
-  })
+  }, filename)
   if (res.statusCode >= 200 && res.statusCode < 300) {
     return parseUploadResponse(res.data)
   }
@@ -63,6 +63,14 @@ export function fetchHistory(page = 1, pageSize = 20): Promise<HistoryResponse> 
 
 export function deleteDocument(documentId: string): Promise<void> {
   return request<void>({ path: `/api/documents/${documentId}`, method: 'DELETE' })
+}
+
+export function deleteTask(taskId: string): Promise<void> {
+  return request<void>({ path: `/api/tasks/${taskId}`, method: 'DELETE' })
+}
+
+export function cancelTask(taskId: string): Promise<void> {
+  return request<void>({ path: `/api/tasks/${taskId}/cancel`, method: 'POST' })
 }
 
 /** 下载任务结果到本地临时文件，返回临时路径；pageIndex 省略时取第一个输出。 */

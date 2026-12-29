@@ -11,6 +11,15 @@ export interface UploadResult {
   data: unknown
 }
 
+export function requirePrivacy(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    Taro.requirePrivacyAuthorize({
+      success: () => resolve(),
+      fail: () => reject(new Error('需要先同意隐私保护指引才能选择和处理文件')),
+    })
+  })
+}
+
 /** wx.login：换取 code 供后端 jscode2session 使用 */
 export function wxLogin(): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -22,7 +31,8 @@ export function wxLogin(): Promise<string> {
 }
 
 /** 相册/拍摄选择图片 */
-export function pickImages(count: number): Promise<PickedFile[]> {
+export async function pickImages(count: number): Promise<PickedFile[]> {
+  await requirePrivacy()
   return new Promise((resolve, reject) => {
     Taro.chooseMedia({
       count,
@@ -41,7 +51,8 @@ export function pickImages(count: number): Promise<PickedFile[]> {
 }
 
 /** 从聊天会话选择文件（按扩展名过滤） */
-export function pickFiles(count: number, extensions: string[]): Promise<PickedFile[]> {
+export async function pickFiles(count: number, extensions: string[]): Promise<PickedFile[]> {
+  await requirePrivacy()
   return new Promise((resolve, reject) => {
     Taro.chooseMessageFile({
       count,
@@ -63,6 +74,7 @@ export function uploadFile(
   filePath: string,
   url: string,
   header: Record<string, string>,
+  filename?: string,
 ): Promise<UploadResult> {
   return new Promise((resolve, reject) => {
     Taro.uploadFile({
@@ -70,6 +82,7 @@ export function uploadFile(
       filePath,
       name: 'file',
       header,
+      formData: filename ? { original_filename: filename } : {},
       timeout: 60000,
       success: (r) => resolve({ statusCode: r.statusCode, data: r.data }),
       fail: () => reject(new Error('上传失败，请检查网络')),

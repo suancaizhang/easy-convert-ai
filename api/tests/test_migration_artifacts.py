@@ -24,7 +24,7 @@ class MigrationArtifactTests(unittest.TestCase):
         self.config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
         self.config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
         with self.engine.begin() as db:
-            db.execute(text("TRUNCATE tasks, documents, users CASCADE"))
+            db.execute(text("TRUNCATE ocr_daily_usage, file_deletions, tasks, documents, users CASCADE"))
         command.downgrade(self.config, "003")
 
     def tearDown(self):

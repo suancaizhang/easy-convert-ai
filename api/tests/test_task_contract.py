@@ -37,7 +37,7 @@ class TaskContractTests(unittest.TestCase):
         self.files = tempfile.TemporaryDirectory()
         self.addCleanup(self.files.cleanup)
         with self.session_factory() as db:
-            db.execute(text("TRUNCATE tasks, documents, users CASCADE"))
+            db.execute(text("TRUNCATE ocr_daily_usage, file_deletions, tasks, documents, users CASCADE"))
             self.owner, self.other = uuid.uuid4(), uuid.uuid4()
             now = datetime.now(timezone.utc)
             for user_id in (self.owner, self.other):

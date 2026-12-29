@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import Taro, { useLoad } from '@tarojs/taro'
+import { useRef, useState } from 'react'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { Button, Input, Text, View } from '@tarojs/components'
 import { createTask, fetchQuota, uploadDocument } from '../../api'
 import { buildParams, CONVERSIONS, GROUPS, type ConversionDef } from '../../conversions'
@@ -19,6 +19,7 @@ export default function Index() {
   const [files, setFiles] = useState<PickedFile[]>([])
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
+  const submitting = useRef(false)
 
   const syncQuota = () => {
     fetchQuota()
@@ -27,6 +28,7 @@ export default function Index() {
   }
 
   const selectType = (def: ConversionDef) => {
+    if (submitting.current) return
     setActive(def)
     setFiles([])
     if (def.params) {
@@ -55,13 +57,17 @@ export default function Index() {
   }
 
   const start = async () => {
-    if (!active) return
+    if (!active || submitting.current) return
     if (!files.length) {
       Taro.showToast({ title: '请先选择文件', icon: 'none' })
       return
     }
     if (!getToken()) {
       Taro.reLaunch({ url: '/pages/login/index' })
+      return
+    }
+    if (active.type === 'pdf_merge' && files.length < 2) {
+      Taro.showToast({ title: '合并需要至少 2 个文件', icon: 'none' })
       return
     }
     let params: Record<string, string | number>
@@ -71,12 +77,13 @@ export default function Index() {
       Taro.showToast({ title: (e as Error).message, icon: 'none' })
       return
     }
+    submitting.current = true
     setBusy(true)
     setProgress('正在上传文件…')
     try {
       const docs = []
       for (const f of files) {
-        docs.push(await uploadDocument(f.path))
+        docs.push(await uploadDocument(f.path, f.name))
       }
       setProgress('正在创建任务…')
       const task = await createTask({
@@ -90,11 +97,12 @@ export default function Index() {
       setProgress('')
       Taro.showToast({ title: (e as Error).message, icon: 'none' })
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
 
-  useLoad(() => {
+  useDidShow(() => {
     if (!getToken()) {
       Taro.reLaunch({ url: '/pages/login/index' })
       return
@@ -157,6 +165,7 @@ export default function Index() {
         </View>
       )}
       <View className='card actions'>
+        <Text>每个文件最多 20MiB。PDF 转图片最多 50 页，OCR 最多 100 页。复杂版式转换后请核对内容。</Text>
         <Button className='btn-primary btn-block' disabled={busy || !active} onClick={pick}>
           {files.length ? `已选择 ${files.length} 个文件，点击更换` : '选择文件'}
         </Button>

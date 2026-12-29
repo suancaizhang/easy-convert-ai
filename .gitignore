@@ -38,3 +38,5 @@ knowledge/
 .scratch/
 .superpowers/
 miniprogram/.swc/
+.release-modules.json
+.backup-*.lock/

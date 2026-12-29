@@ -13,13 +13,16 @@ def parse_page_ranges(pages_str: str, total: int) -> list[int]:
         part = part.strip()
         if "-" in part:
             start, end = part.split("-", 1)
-            start_idx = max(int(start) - 1, 0)
-            end_idx = min(int(end) - 1, total - 1)
+            start_idx = int(start) - 1
+            end_idx = int(end) - 1
+            if not 0 <= start_idx <= end_idx < total:
+                raise ValueError(f'页码范围超出文档或顺序错误，文档共 {total} 页')
             result.extend(range(start_idx, end_idx + 1))
         else:
             idx = int(part) - 1
-            if 0 <= idx < total:
-                result.append(idx)
+            if not 0 <= idx < total:
+                raise ValueError(f'页码超出文档，文档共 {total} 页')
+            result.append(idx)
     return sorted(set(result))
 
 
@@ -48,7 +51,7 @@ class PdfSplitConverter(DocumentConverter):
 
         output = fitz.open()
         for page_idx in pages:
-            output.insert_pdf(doc, from_page=page_idx, to_page=page_idx)
+            output.insert_pdf(doc, from_page=page_idx, to_page=page_idx, widgets=True)
 
         output_name = f"{uuid.uuid4()}.pdf"
         output_path = os.path.join(output_dir, output_name)

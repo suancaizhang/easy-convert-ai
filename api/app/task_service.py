@@ -1,15 +1,18 @@
 """Task admission and resource policies shared by the HTTP task endpoints."""
 import os
 import uuid
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from app.config import settings
 from app.deps import require_owner
-from app.models import Document, Task, User
+from app.models import Document, Task, User, OcrDailyUsage
+from sqlalchemy.dialects.postgresql import insert
 from app.routers.quota import charge_quota, lock_quota_user
 
 TaskType = Literal[
@@ -67,6 +70,16 @@ PARAMETER_MODELS = {
 def has_unresolved_ocr_submission(task: Task) -> bool:
     if task.task_type != "ocr_to_word":
         return False
+    jobs = getattr(task, 'ocr_jobs', None)
+    if jobs is not None:
+        if not isinstance(jobs, dict) or set(jobs) != {str(index) for index in range(len(jobs))} or any(
+                not isinstance(value, str) or not value.strip() or len(value) > 255 for value in jobs.values()):
+            return True
+        if jobs:
+            if task.ocr_job_state not in {'submitted', 'rejected'}:
+                return True
+            if task.ocr_job_state == 'submitted' and task.ocr_job_id != jobs[str(len(jobs) - 1)]:
+                return True
     if task.error_code == "ERR_OCR_UNCERTAIN" or task.ocr_job_state in {"submitting", "uncertain"}:
         return True
     if task.ocr_job_state == "submitted":
@@ -78,6 +91,8 @@ def has_unresolved_ocr_submission(task: Task) -> bool:
 
 def create_task_record(db: Session, user: User | None, source_ids: list[uuid.UUID],
                        task_type: TaskType, params: dict | None, ocr_mode: str | None = None) -> Task:
+    if user is None and not settings.allow_guest_uploads:
+        raise HTTPException(401, '请先登录后创建任务')
     if task_type == "ocr_to_word" and user is None:
         raise HTTPException(status_code=401, detail="OCR 需要登录")
     from pydantic import ValidationError
@@ -94,6 +109,20 @@ def create_task_record(db: Session, user: User | None, source_ids: list[uuid.UUI
 
     # Lock ordering: creator first, then source UUIDs. Deletion locks the same sources.
     charged_user = lock_quota_user(db, user.id) if user else None
+    if settings.max_pending_tasks or task_type == 'ocr_to_word':
+        # Global admission lock makes aggregate caps atomic across API processes.
+        db.execute(text('SELECT pg_advisory_xact_lock(78120261101)'))
+        if settings.max_pending_tasks and db.query(Task.id).filter(Task.status.in_(['waiting', 'processing'])).count() >= settings.max_pending_tasks:
+            raise HTTPException(429, '服务繁忙，请稍后再试')
+        if task_type == 'ocr_to_word':
+            today = datetime.now(timezone.utc).date()
+            db.execute(insert(OcrDailyUsage).values(day=today, admitted_tasks=0).on_conflict_do_nothing())
+            daily = db.query(OcrDailyUsage).filter(OcrDailyUsage.day == today).with_for_update().one()
+            if settings.daily_ocr_task_limit and daily.admitted_tasks >= settings.daily_ocr_task_limit:
+                raise HTTPException(429, '今日识别总额度已用完，请明天再试')
+            # Committed with task creation. Deletion/cancellation never erases
+            # this global admission fact; it is not a provider billing ledger.
+            daily.admitted_tasks += 1
     documents = (db.query(Document).filter(Document.id.in_(source_ids))
                  .order_by(Document.id).populate_existing().with_for_update().all())
     if len(documents) != len(source_ids):

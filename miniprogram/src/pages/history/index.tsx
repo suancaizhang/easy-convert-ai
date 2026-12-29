@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { Button, Text, View } from '@tarojs/components'
-import { deleteDocument, fetchHistory } from '../../api'
+import { deleteDocument, deleteTask, cancelTask, fetchHistory } from '../../api'
 import { STATUS_TEXT, TASK_LABEL } from '../../conversions'
 import type { HistoryItem } from '../../types'
 import './index.scss'
@@ -9,6 +9,8 @@ import './index.scss'
 export default function History() {
   const [items, setItems] = useState<HistoryItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [retryPage, setRetryPage] = useState(1)
 
   const [total, setTotal] = useState(0)
   const [nextPage, setNextPage] = useState(1)
@@ -20,6 +22,7 @@ export default function History() {
     const id = ++requestId.current
     inFlight.current = true
     setLoading(true)
+    setError('')
     try {
       const response = await fetchHistory(page, 50)
       if (id !== requestId.current) return
@@ -27,7 +30,10 @@ export default function History() {
       setTotal(response.total)
       setNextPage(response.page + 1)
     } catch {
-      if (id === requestId.current) Taro.showToast({ title: '加载失败', icon: 'none' })
+      if (id === requestId.current) {
+        setError('加载失败，请检查网络后重试')
+        setRetryPage(page)
+      }
     } finally {
       if (id === requestId.current) {
         inFlight.current = false
@@ -48,7 +54,10 @@ export default function History() {
 
   const removeItem = async (it: HistoryItem) => {
     try {
-      await deleteDocument(it.id)
+      const answer = await Taro.showModal({ title: '删除记录', content: '将删除转换结果及未被其他任务使用的源文件，是否继续？' })
+      if (!answer.confirm) return
+      if (it.task_id) await deleteTask(it.task_id)
+      else await deleteDocument(it.id)
       load()
     } catch (e) {
       Taro.showToast({ title: (e as Error).message, icon: 'none' })
@@ -59,11 +68,12 @@ export default function History() {
 
   return (
     <View className='page'>
+      {error && <View className='card'><Text>{error}</Text><Button onClick={() => load(retryPage)}>重试</Button></View>}
       {loading && items.length === 0 ? (
         <Text className='empty'>加载中…</Text>
       ) : items.length === 0 ? (
         <View className='empty-wrap'>
-          <Text className='empty'>还没有转换记录</Text>
+          <Text className='empty'>{error ? '暂时无法获取转换记录' : '还没有转换记录'}</Text>
           <Button className='btn-primary btn-go-home' onClick={() => Taro.switchTab({ url: '/pages/index/index' })}>
             去转换
           </Button>
@@ -81,7 +91,12 @@ export default function History() {
                 <Text className={`badge badge-${it.task_status}`}>{STATUS_TEXT[it.task_status]}</Text>
               ) : null}
             </View>
-            {it.status === 'uploaded' && (
+            {it.task_status === 'waiting' && <Button size='mini' onClick={async (e) => {
+              e.stopPropagation()
+              try { await cancelTask(it.task_id!); void load() }
+              catch (err) { Taro.showToast({ title: (err as Error).message, icon: 'none' }) }
+            }}>取消排队</Button>}
+            {it.task_status !== 'waiting' && it.task_status !== 'processing' && (
               <Button
                 className='row-del'
                 size='mini'

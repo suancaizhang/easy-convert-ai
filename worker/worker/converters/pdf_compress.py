@@ -4,6 +4,7 @@ import uuid
 import fitz
 
 from worker.converters import ConvertResult, DocumentConverter, OutputFormat
+from worker.converters.resource_limits import PixelBudget
 
 QUALITY_MAP = {
     "low": 30,
@@ -29,6 +30,13 @@ class PdfCompressConverter(DocumentConverter):
         output_name = f"{uuid.uuid4()}.pdf"
         output_path = os.path.join(output_dir, output_name)
         with fitz.open(input_path) as doc:
+            budget = PixelBudget()
+            checked = set()
+            for page in doc:
+                for image in page.get_images(full=True):
+                    if image[0] not in checked:
+                        budget.add(image[2], image[3])
+                        checked.add(image[0])
             processed_xrefs = set()
             for page in doc:
                 for img_info in page.get_images(full=True):

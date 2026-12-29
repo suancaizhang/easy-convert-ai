@@ -20,6 +20,7 @@ function app() {
     showToast: async (value) => { calls.toasts.push(value) },
     useRouter: () => ({ params: { id: 'task-1' } }),
     useLoad: () => {},
+    requirePrivacyAuthorize: (options) => options.success(),
     useDidShow: (fn) => { onShow = fn },
     request: async (options) => {
       calls.requests.push(options)
@@ -81,6 +82,69 @@ function nodes(tree, predicate) {
 }
 const byClass = (tree, name) => nodes(tree, (node) => node.props?.className?.split(' ').includes(name))
 const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+test('rapid duplicate submit uploads once and preserves original filename', async () => {
+  const a = app()
+  let upload
+  a.taro.chooseMessageFile = options => options.success({ tempFiles: [{ path: '/tmp/random', name: '原始报告.pdf' }] })
+  a.taro.uploadFile = options => { a.calls.uploads.push(options); upload = options }
+  a.taro.request = async options => { a.calls.requests.push(options); return { statusCode: 200, data: { id: 'task-1' } } }
+  const Page = a.load('pages/index/index.tsx').default
+  byClass(a.render(Page), 'chip').find(node => nodes(node, child => child.props?.children === 'PDF 文字识别').length).props.onClick()
+  await byClass(a.render(Page), 'btn-primary').at(-1).props.onClick()
+  const start = byClass(a.render(Page), 'btn-go')[0].props.onClick
+  const first = start()
+  await start()
+  assert.equal(a.calls.uploads.length, 1)
+  assert.equal(upload.formData.original_filename, '原始报告.pdf')
+  upload.success({ statusCode: 200, data: JSON.stringify({ id: 'document-1' }) })
+  await first
+  assert.equal(a.calls.requests.filter(request => request.url.endsWith('/api/tasks/create')).length, 1)
+})
+
+test('single-file PDF merge is rejected before upload', async () => {
+  const a = app()
+  const Page = a.load('pages/index/index.tsx').default
+  let tree = a.render(Page)
+  byClass(tree, 'chip').find(node => nodes(node, child => child.props?.children === 'PDF 合并').length).props.onClick()
+  await byClass(a.render(Page), 'btn-primary').at(-1).props.onClick()
+  await byClass(a.render(Page), 'btn-go')[0].props.onClick()
+  assert.deepEqual(a.calls.uploads, [])
+  assert.match(a.calls.toasts.at(-1).title, /至少 2/)
+})
+
+test('privacy denial prevents opening the native file picker', async () => {
+  const a = app()
+  let picked = false
+  a.taro.requirePrivacyAuthorize = options => options.fail()
+  a.taro.chooseMessageFile = () => { picked = true }
+  await assert.rejects(a.load('utils/wechat.ts').pickFiles(1, ['pdf']), /隐私/)
+  assert.equal(picked, false)
+})
+
+test('permanent task 404 shows retry and does not schedule polling', async () => {
+  const a = app()
+  a.taro.request = async () => ({ statusCode: 404, data: { detail: '任务不存在' } })
+  const Page = a.load('pages/result/index.tsx').default
+  const original = global.setTimeout
+  let scheduled = 0
+  global.setTimeout = () => { scheduled++; return 1 }
+  try {
+    a.render(Page); a.effects(); await settle()
+    assert.equal(scheduled, 0)
+    assert.ok(nodes(a.render(Page), node => node.props?.children === '任务不存在').length)
+  } finally { global.setTimeout = original }
+})
+
+test('history network failure is not presented as empty history', async () => {
+  const a = app()
+  a.taro.request = async () => { throw new Error('offline') }
+  const Page = a.load('pages/history/index.tsx').default
+  a.render(Page); a.show(); await settle()
+  const tree = a.render(Page)
+  assert.equal(nodes(tree, node => node.props?.children === '还没有转换记录').length, 0)
+  assert.ok(nodes(tree, node => node.props?.children === '重试').length)
+})
 
 test('upload 401 clears auth and redirects just like request/download', async () => {
   const a = app()

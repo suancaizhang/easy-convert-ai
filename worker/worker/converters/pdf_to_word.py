@@ -79,6 +79,10 @@ class PdfToWordConverter(DocumentConverter):
         doc = Document()
         budget = PixelBudget()
         with fitz.open(input_path) as pdf:
+            # Inspect image dimensions before get_text decodes embedded images.
+            for page in pdf:
+                for image in page.get_image_info():
+                    budget.add(image['width'], image['height'])
             total = len(pdf)
             for page_num, page in enumerate(pdf):
                 blocks = page.get_text(
@@ -89,6 +93,10 @@ class PdfToWordConverter(DocumentConverter):
                     blocks.append(vector)
                 for block in sorted(blocks, key=lambda block: (block["bbox"][1], block["bbox"][0])):
                     if block.get("type") == 1 and block.get("image"):
+                        if block.get("mask"):
+                            base = fitz.Pixmap(block["image"])
+                            mask = fitz.Pixmap(block["mask"])
+                            block["image"] = fitz.Pixmap(base, mask).tobytes("png")
                         paragraph = doc.add_paragraph()
                         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
                         width = min(fitz.Rect(block["bbox"]).width, 6 * 72)

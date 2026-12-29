@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -8,6 +9,12 @@ class Settings(BaseSettings):
     celery_result_backend: str = "redis://redis:6379/1"
     debug: bool = False
     result_dir: str = "/tmp/results"
+    file_retention_hours: int = Field(default=24, ge=1)
+    max_pending_tasks: int = Field(default=0, ge=0)
+    daily_ocr_task_limit: int = Field(default=0, ge=0)
+    max_user_storage_mb: int = Field(default=0, ge=0)
+    allow_guest_uploads: bool = True
+    auth_requests_per_minute: int = Field(default=0, ge=0)
 
     jwt_secret: str
     jwt_algorithm: str = "HS256"

@@ -23,6 +23,17 @@ from app.task_service import (
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 
+@router.delete('/{task_id}', status_code=204)
+def delete_task(task_id: uuid.UUID, current_user: User | None = Depends(get_optional_user),
+                db: Session = Depends(get_db)):
+    from app.retention import delete_conversion
+    from fastapi import Response
+    load_task(db, task_id, current_user)
+    delete_conversion(db, task_id)
+    db.commit()
+    return Response(status_code=204)
+
+
 class CreateTaskRequest(BaseModel):
     document_id: uuid.UUID
     task_type: TaskType

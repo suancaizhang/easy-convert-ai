@@ -89,7 +89,7 @@ class SecurityContractTests(unittest.TestCase):
     def setUp(self):
         from sqlalchemy import text
         with self.session_factory() as db:
-            db.execute(text("TRUNCATE tasks, documents, users CASCADE"))
+            db.execute(text("TRUNCATE ocr_daily_usage, file_deletions, tasks, documents, users CASCADE"))
             db.commit()
         self.files = tempfile.TemporaryDirectory()
         self.addCleanup(self.files.cleanup)
@@ -99,6 +99,18 @@ class SecurityContractTests(unittest.TestCase):
 
     def upload(self, filename="a.pdf", content=b"%PDF-1.4 fixture"):
         return self.client.post("/api/documents/upload", files={"file": (filename, content, "application/pdf")})
+
+    def test_original_filename_survives_wechat_temporary_path(self):
+        response = self.client.post('/api/documents/upload',
+            files={'file': ('random.tmp', b'%PDF-1.4 fixture', 'application/octet-stream')},
+            data={'original_filename': 'folder/原始报告.pdf'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['filename'], '原始报告.pdf')
+        self.assertEqual(response.json()['file_type'], 'pdf')
+        invalid = self.client.post('/api/documents/upload',
+            files={'file': ('random.tmp', b'%PDF-1.4 fixture', 'application/octet-stream')},
+            data={'original_filename': 'bad\nname.pdf'})
+        self.assertEqual(invalid.status_code, 400)
 
     def test_utf8_password_limit_and_existing_bcrypt_login(self):
         from app.models import User
@@ -172,7 +184,7 @@ class SecurityContractTests(unittest.TestCase):
         size = 20 * 1024 * 1024
         self.assertEqual(self.upload(content=b"x" * (size + 1)).status_code, 413)
         self.assertEqual(list(Path(self.files.name).iterdir()), [])
-        accepted = self.upload(content=b"x" * size)
+        accepted = self.upload(content=b"%PDF-1.4" + b"x" * (size - 8))
         self.assertEqual(accepted.status_code, 200)
         self.assertEqual(accepted.json()["file_size"], size)
         with self.session_factory() as db:
