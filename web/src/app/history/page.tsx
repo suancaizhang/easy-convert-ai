@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { FilePreview } from "@/components/preview";
 import type { TranslationKeys } from "@/i18n/types";
+import type { TaskStatusName, TaskType } from "@/task-types";
 
 interface HistoryItem {
   id: string;
@@ -18,12 +19,12 @@ interface HistoryItem {
   status: string;
   file_status: string;
   created_at: string;
-  task_type: string | null;
-  task_status: string | null;
+  task_type: TaskType | null;
+  task_status: TaskStatusName | null;
   task_id: string | null;
 }
 
-const TASK_TYPE_LABEL_KEYS: Record<string, keyof TranslationKeys> = {
+const TASK_TYPE_LABEL_KEYS: Record<TaskType, keyof TranslationKeys> = {
   pdf_to_word: "taskType.pdfToWord",
   word_to_pdf: "taskType.wordToPdf",
   excel_to_pdf: "taskType.excelToPdf",
@@ -38,7 +39,7 @@ const TASK_TYPE_LABEL_KEYS: Record<string, keyof TranslationKeys> = {
   pdf_watermark: "taskType.pdfWatermark",
 };
 
-const STATUS_LABEL_KEYS: Record<string, { key: keyof TranslationKeys; className: string }> = {
+const STATUS_LABEL_KEYS: Record<TaskStatusName, { key: keyof TranslationKeys; className: string }> = {
   success: { key: "taskStatus.success", className: "text-success-fg bg-success-bg" },
   failed: { key: "taskStatus.failed", className: "text-error-fg bg-error-bg" },
   processing: { key: "taskStatus.processing", className: "text-brand bg-brand-surface" },

@@ -1,3 +1,6 @@
+import type { TaskType, TaskStatusName } from './task-types'
+export type { TaskStatusName } from './task-types'
+
 export interface TokenResponse {
   access_token: string
   token_type: string
@@ -13,8 +16,8 @@ export interface UploadResponse {
 
 export interface TaskResponse {
   id: string
-  task_type: string
-  status: string
+  task_type: TaskType
+  status: TaskStatusName
   error_message: string | null
   error_code: string | null
 }
@@ -33,8 +36,8 @@ export interface HistoryItem {
   status: string
   file_status: string
   created_at: string
-  task_type: string | null
-  task_status: string | null
+  task_type: TaskType | null
+  task_status: TaskStatusName | null
   task_id: string | null
 }
 
@@ -55,5 +58,3 @@ export interface PagesInfo {
   total: number
   ext: string
 }
-
-export type TaskStatusName = 'waiting' | 'processing' | 'success' | 'failed'

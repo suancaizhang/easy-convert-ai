@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import type { OcrOutputFormat as OutputFormat } from "@/task-types";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
@@ -16,8 +17,6 @@ const ACCEPTED_TYPES = [
 ];
 
 const MAX_SIZE = 20 * 1024 * 1024;
-
-type OutputFormat = "docx" | "txt" | "searchable_pdf";
 
 const OUTPUT_FORMATS: { value: OutputFormat; labelKey: "ocr.formatDocx" | "ocr.formatTxt" | "ocr.formatSearchablePdf" }[] = [
   { value: "docx", labelKey: "ocr.formatDocx" },

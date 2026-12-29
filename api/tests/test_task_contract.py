@@ -261,8 +261,177 @@ class TaskContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 204, response.text)
         self.assertFalse(source_path.exists())
 
+    def test_ordered_sources_and_guest_pdf_merge_with_large_status_poll(self):
+        from sqlalchemy import event
+        from app.database import engine
+        from app.models import Task
+        from app.redis_client import redis_client
+        from worker.tasks import _input_path
 
+        sources = sorted((self.document(owner=False) for _ in range(20)), reverse=True)
+        created = self.client.post("/api/tasks/create", json={
+            "document_id": sources[0], "task_type": "pdf_merge", "source_document_ids": sources,
+        })
+        self.assertEqual(created.status_code, 201, created.text)
+        task_id = uuid.UUID(created.json()["id"])
+        with self.session_factory() as db:
+            from app.models import Document
+            task = db.get(Task, task_id)
+            self.assertEqual(str(task.document_id), sources[0])
+            self.assertEqual(task.source_document_ids, sources)
+            self.assertIsNone(task.quota_date)
+            expected = [db.get(Document, uuid.UUID(source)).oss_path for source in sources]
+            self.assertEqual(_input_path(db, task), ",".join(expected))
+            task.status = "success"
+            task.result_paths = [f"/private/results/{i}.png" for i in range(4096)]
+            db.commit()
 
+        statements = []
+
+        def observe(connection, cursor, statement, parameters, context, executemany):
+            statements.append(statement.lower())
+
+        event.listen(engine, "before_cursor_execute", observe)
+        try:
+            with patch.object(redis_client, "hgetall") as progress:
+                response = self.client.get(f"/api/tasks/{task_id}/status")
+                progress.assert_not_called()
+        finally:
+            event.remove(engine, "before_cursor_execute", observe)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn("/private", response.text)
+        self.assertTrue(1 <= len(statements) <= 2, statements)
+        self.assertNotRegex(" ".join(statements), r"\b(result_paths|params|ocr_jobs?|ocr_job_id|ocr_job_state|"
+                            r"actual_engine|oss_path|filename|file_size|expires_at|file_status)\b|select\s+(\w+\.)?\*")
+
+    def test_corrupt_source_ids_do_not_expose_task_or_raise_500(self):
+        from app.models import Task
+        created = self.create(self.document(), headers=self.headers)
+        task_id = uuid.UUID(created.json()["id"])
+        for broken in (["bad"], [1], [None], {}, False, "text"):
+            with self.subTest(broken=broken), self.session_factory() as db:
+                db.get(Task, task_id).source_document_ids = broken
+                db.commit()
+                response = self.client.get(f"/api/tasks/{task_id}/status", headers=self.headers)
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(self.client.get(f"/api/tasks/{task_id}/status").status_code, 401)
+
+    def test_status_hides_error_paths_and_preserves_normal_messages(self):
+        from app.models import Task
+        task_id = uuid.UUID(self.create(self.document(), headers=self.headers).json()["id"])
+        for message in ("用户取消", "仅支持 PNG/JPG", "cannot open /private/result.pdf", r"bad path D:\data\private.pdf"):
+            with self.subTest(message=message), self.session_factory() as db:
+                task = db.get(Task, task_id)
+                task.status = "failed"
+                task.error_code = "ERR_003"
+                task.error_message = message
+                db.commit()
+                response = self.client.get(f"/api/tasks/{task_id}/status", headers=self.headers)
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["error_code"], "ERR_003")
+                self.assertNotIn("private", response.text)
+                if message in ("用户取消", "仅支持 PNG/JPG"):
+                    self.assertEqual(response.json()["error_message"], message)
+
+    def test_progress_snapshot_is_atomic_and_bounded(self):
+        from app.models import Task
+        from app.redis_client import redis_client
+        task_id = uuid.UUID(self.create(self.document(), headers=self.headers).json()["id"])
+        with self.session_factory() as db:
+            db.get(Task, task_id).status = "processing"
+            db.commit()
+        for data, expected in [
+            (TimeoutError(), (None, None, None)),
+            ({"progress": "70", "current": "7"}, (None, None, None)),
+            ({"progress": "70", "current": "7", "total": "bad"}, (None, None, None)),
+            ({"progress": "-1", "current": "0", "total": "10"}, (0, 0, 10)),
+            ({"progress": "105", "current": "10", "total": "10"}, (100, 10, 10)),
+        ]:
+            with self.subTest(data=data), patch.object(redis_client, "hgetall") as read:
+                if isinstance(data, Exception):
+                    read.side_effect = data
+                else:
+                    read.return_value = data
+                response = self.client.get(f"/api/tasks/{task_id}/status", headers=self.headers)
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["status"], "processing")
+                fields = ("progress", "progress_current", "progress_total")
+                self.assertEqual(tuple(response.json()[key] for key in fields), expected)
+
+    def test_multi_image_admission_validates_before_charging_and_charges_once(self):
+        from app.models import Task
+        images = [self.document(file_type="png") for _ in range(21)]
+
+        def submit(ids, headers):
+            return self.client.post("/api/tasks/create-merge", headers=headers, json={"document_ids": ids})
+
+        for ids, headers, status in [
+            (images[:1], self.headers, 422),
+            (images, self.headers, 422),
+            ([images[0]] * 2, self.headers, 400),
+            ([images[0], self.document()], self.headers, 400),
+            ([images[0], str(uuid.uuid4())], self.headers, 404),
+            (images[:2], self.other_headers, 403),
+            (images[:2], {}, 401),
+        ]:
+            self.assertEqual(submit(ids, headers).status_code, status)
+            self.assertEqual(self.used(), 0)
+        ordered = images[:20][::-1]
+        response = submit(ordered, self.headers)
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(self.used(), 1)
+        with self.session_factory() as db:
+            task = db.get(Task, uuid.UUID(response.json()["id"]))
+            self.assertEqual(task.source_document_ids, ordered)
+            self.assertEqual(str(task.document_id), ordered[0])
+
+    def test_download_uses_ordered_artifacts_and_cannot_escape_result_root(self):
+        from app.config import settings
+        from app.models import Task
+        created = self.create(self.document(), "pdf_to_image", self.headers)
+        task_id = uuid.UUID(created.json()["id"])
+        root = Path(self.files.name) / "results"
+        root.mkdir()
+        first, second = root / "z,1.PNG", root / "a.png"
+        outside = root.with_name("results-other")
+        outside.mkdir()
+        private = outside / "page.png"
+        for p in (first, second, private):
+            p.write_bytes(p.name.encode())
+        with self.session_factory() as db:
+            task = db.get(Task, task_id)
+            task.status = "success"
+            task.result_paths = [str(p) for p in (first, second, private)]
+            db.commit()
+
+        def get(suffix):
+            return self.client.get(f"/api/tasks/{task_id}/{suffix}", headers=self.headers)
+
+        with patch.object(settings, "result_dir", str(root)):
+            self.assertEqual(get("pages").json(), {"total": 3, "ext": "png"})
+            self.assertEqual(get("download").content, first.read_bytes())
+            self.assertEqual(get("download/1").content, second.read_bytes())
+            self.assertEqual(get("download/1?preview=true").headers["Content-Disposition"], "inline")
+            self.assertEqual(get("download/2").status_code, 403)
+            self.assertEqual(get("download/-1").status_code, 400)
+            self.assertEqual(get("download/3").status_code, 400)
+            second.unlink()
+            self.assertEqual(get("download/1").status_code, 404)
+
+    def test_dispatcher_sends_each_office_kind_to_registered_worker_handler(self):
+        from app import dispatcher
+        from worker.tasks import convert_document, convert_document_office
+        expected = {}
+        for kind, ext in (("word_to_pdf", "docx"), ("ppt_to_pdf", "pptx"),
+                          ("excel_to_pdf", "xlsx"), ("pdf_to_word", "pdf")):
+            task = self.create(self.document(owner=False, file_type=ext), kind)
+            self.assertEqual(task.status_code, 201)
+            office = ext != "pdf"
+            handler = convert_document_office if office else convert_document
+            expected[task.json()["id"]] = (handler.name, "office" if office else "default")
+        with patch.object(dispatcher.celery_app, "send_task") as send:
+            self.assertEqual(dispatcher.dispatch_pending(), len(expected))
+        self.assertEqual({c.kwargs["task_id"]: (c.args[0], c.kwargs["queue"]) for c in send.call_args_list}, expected)
 
 
 if __name__ == "__main__":

@@ -19,8 +19,10 @@ COPY worker/requirements.txt /tmp/worker_req.txt
 RUN pip install --no-cache-dir -r /tmp/api_req.txt -r /tmp/worker_req.txt
 
 # api（app 包/alembic）与 worker（worker 包）落在同一 /app，PYTHONPATH=/app
-COPY api/ /app/
-COPY worker/ /app/
+COPY api/alembic.ini /app/alembic.ini
+COPY api/alembic/ /app/alembic/
+COPY api/app/ /app/app/
+COPY worker/worker/ /app/worker/
 COPY deploy/cloudbase/entrypoint.sh /app/entrypoint.sh
 COPY deploy/cloudbase/health_server.py /app/health_server.py
 

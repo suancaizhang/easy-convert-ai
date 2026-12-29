@@ -7,8 +7,22 @@ if (base.protocol !== 'https:' || /^(localhost|127\.|0\.|\[::1\])/.test(base.hos
   throw new Error('Release requires a public HTTPS API origin without credentials, query or path')
 }
 const cli = require.resolve('@tarojs/cli/bin/taro')
-const result = spawnSync(process.execPath, [cli, 'build', '--type', 'weapp'], { stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production', TARO_RELEASE_AUDIT: '1' } })
+const result = spawnSync(process.execPath, [cli, 'build', '--type', 'weapp'], {
+  stdio: 'inherit',
+  env: { ...process.env, TARO_APP_API_BASE: base.origin, NODE_ENV: 'production', TARO_RELEASE_AUDIT: '1' },
+})
 if (result.status !== 0) process.exit(result.status || 1)
+const dist = path.resolve(__dirname, '../dist')
+let foundOrigin = false
+for (const name of fs.readdirSync(dist, { recursive: true })) {
+  if (!name.endsWith('.js')) continue
+  const code = fs.readFileSync(path.join(dist, name), 'utf8')
+  if (code.includes('TARO_APP_API_BASE') || code.includes('http://127.0.0.1:8111')) {
+    throw new Error(`Unresolved or local API address in ${name}`)
+  }
+  if (code.includes(base.origin)) foundOrigin = true
+}
+if (!foundOrigin) throw new Error('Configured API origin missing from weapp bundle')
 const modules = JSON.parse(fs.readFileSync(path.join(__dirname, '../.release-modules.json'), 'utf8'))
 if (modules.some(name => /\/node_modules\/swiper\//.test(name))) {
   throw new Error('Vulnerable Swiper dependency reached the weapp bundle; release blocked')

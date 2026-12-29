@@ -1,4 +1,4 @@
-import type { TaskType } from './api'
+import type { TaskType, TaskStatusName, OcrOutputFormat } from './task-types'
 
 export interface ParamDef {
   key: string
@@ -53,6 +53,17 @@ export function buildParams(def: ConversionDef, values: Record<string, string>):
   return params
 }
 
+const ocrLabels: Record<OcrOutputFormat, string> = {
+  docx: '可编辑 Word', txt: '纯文本', searchable_pdf: '可搜索 PDF',
+}
+const ocrFormat: ParamDef = {
+  key: 'output_format',
+  label: '输出格式',
+  kind: 'select',
+  default: 'docx',
+  options: Object.entries(ocrLabels).map(([value, label]) => ({ value, label })),
+}
+
 export const CONVERSIONS: ConversionDef[] = [
   {
     type: 'ocr_to_word',
@@ -60,19 +71,7 @@ export const CONVERSIONS: ConversionDef[] = [
     group: 'AI 智能',
     picker: 'image',
     max: 1,
-    params: [
-      {
-        key: 'output_format',
-        label: '输出格式',
-        kind: 'select',
-        default: 'docx',
-        options: [
-          { label: '可编辑 Word', value: 'docx' },
-          { label: '纯文本', value: 'txt' },
-          { label: '可搜索 PDF', value: 'searchable_pdf' },
-        ],
-      },
-    ],
+    params: [ocrFormat],
   },
   {
     type: 'ocr_to_word',
@@ -81,19 +80,7 @@ export const CONVERSIONS: ConversionDef[] = [
     picker: 'file',
     extensions: ['pdf'],
     max: 1,
-    params: [
-      {
-        key: 'output_format',
-        label: '输出格式',
-        kind: 'select',
-        default: 'docx',
-        options: [
-          { label: '可编辑 Word', value: 'docx' },
-          { label: '纯文本', value: 'txt' },
-          { label: '可搜索 PDF', value: 'searchable_pdf' },
-        ],
-      },
-    ],
+    params: [ocrFormat],
   },
   { type: 'pdf_to_word', label: 'PDF → Word', group: '格式转换', picker: 'file', extensions: ['pdf'], max: 1 },
   { type: 'word_to_pdf', label: 'Word → PDF', group: '格式转换', picker: 'file', extensions: ['docx'], max: 1 },
@@ -229,7 +216,7 @@ export const TASK_LABEL: Record<string, string> = CONVERSIONS.reduce<Record<stri
   {},
 )
 
-export const STATUS_TEXT: Record<string, string> = {
+export const STATUS_TEXT: Record<TaskStatusName, string> = {
   waiting: '排队中',
   processing: '处理中',
   success: '已完成',

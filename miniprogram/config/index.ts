@@ -32,7 +32,7 @@ export default defineConfig(async (): Promise<UserConfigExport> => {
     sourceRoot: 'src',
     outputRoot: 'dist',
     plugins: [],
-    defineConstants: {},
+    env: { TARO_APP_API_BASE: JSON.stringify(process.env.TARO_APP_API_BASE || '') },
     copy: {
       patterns: [],
       options: {},

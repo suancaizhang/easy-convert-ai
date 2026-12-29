@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import type { TaskStatusName } from "@/task-types";
 import { api, ApiError } from "@/lib/api";
 import { downloadTaskFile } from "./fetchTaskFile";
 import { getTranslation as t } from "./i18n";
@@ -41,7 +42,7 @@ export interface UseToolPageReturn extends ToolPageState {
 }
 
 interface StatusResponse {
-  status: string;
+  status: TaskStatusName;
   error_message?: string;
   error_code?: string;
   progress?: number;

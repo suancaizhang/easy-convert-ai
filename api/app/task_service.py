@@ -6,20 +6,16 @@ from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 from sqlalchemy import text
 
 from app.config import settings
+from app.task_types import OcrOutputFormat, TaskType
 from app.deps import require_owner
 from app.models import Document, Task, User, OcrDailyUsage
 from sqlalchemy.dialects.postgresql import insert
 from app.routers.quota import charge_quota, lock_quota_user
 
-TaskType = Literal[
-    "pdf_to_word", "word_to_pdf", "excel_to_pdf", "ppt_to_pdf", "pdf_to_image",
-    "images_to_pdf", "ocr_to_word", "pdf_merge", "pdf_split", "pdf_compress",
-    "pdf_rotate", "pdf_watermark",
-]
 OFFICE_TYPES = {"word_to_pdf", "excel_to_pdf", "ppt_to_pdf"}
 PDF_TOOL_TYPES = {"pdf_merge", "pdf_split", "pdf_compress", "pdf_rotate", "pdf_watermark"}
 IMAGE_TYPES = {"png", "jpg", "jpeg", "webp"}
@@ -37,7 +33,7 @@ class Parameters(BaseModel):
 
 
 class OcrParameters(Parameters):
-    output_format: Literal["docx", "txt", "searchable_pdf"] = "docx"
+    output_format: OcrOutputFormat = "docx"
 
 
 class SplitParameters(Parameters):
@@ -149,8 +145,14 @@ def create_task_record(db: Session, user: User | None, source_ids: list[uuid.UUI
     return task
 
 
-def load_task(db: Session, task_id: uuid.UUID, user: User | None, *, lock: bool = False) -> tuple[Task, Document]:
+def load_task(db: Session, task_id: uuid.UUID, user: User | None, *,
+              lock: bool = False, status_only: bool = False) -> tuple[Task, Document]:
     query = db.query(Task).filter(Task.id == task_id)
+    if status_only:
+        query = query.options(load_only(
+            Task.id, Task.document_id, Task.user_id, Task.source_document_ids,
+            Task.task_type, Task.status, Task.error_message, Task.error_code, raiseload=True,
+        ))
     if lock:
         query = query.populate_existing().with_for_update()
     task = query.first()
@@ -159,12 +161,19 @@ def load_task(db: Session, task_id: uuid.UUID, user: User | None, *, lock: bool 
     if task.error_code == "ERR_ACCESS":
         raise HTTPException(status_code=403, detail="任务来源权限无法确认")
     require_owner(task.user_id, user)
+    sources = task.source_document_ids
+    if status_only and sources is not None:
+        if not isinstance(sources, list) or not all(isinstance(value, str) for value in sources):
+            raise HTTPException(status_code=404, detail="源文档不存在")
     try:
-        source_ids = {uuid.UUID(value) for value in (task.source_document_ids or [])}
+        source_ids = {uuid.UUID(value) for value in (sources or [])}
     except (ValueError, TypeError):
         raise HTTPException(status_code=404, detail="源文档不存在")
     source_ids.add(task.document_id)
-    documents = db.query(Document).filter(Document.id.in_(source_ids)).all()
+    sources_query = db.query(Document).filter(Document.id.in_(source_ids))
+    if status_only:
+        sources_query = sources_query.options(load_only(Document.id, Document.user_id, raiseload=True))
+    documents = sources_query.all()
     anchor = next((document for document in documents if document.id == task.document_id), None)
     if anchor is None:
         raise HTTPException(status_code=404, detail="源文档不存在")

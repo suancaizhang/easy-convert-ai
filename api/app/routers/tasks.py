@@ -1,10 +1,11 @@
 import mimetypes
 import os
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,8 +13,8 @@ from app.deps import get_optional_user
 from app.models import User
 from app.redis_client import redis_client
 from app.routers.quota import refund_task_quota
+from app.task_types import TaskStatus, TaskType
 from app.task_service import (
-    TaskType,
     create_task_record,
     has_unresolved_ocr_submission,
     load_task,
@@ -50,7 +51,7 @@ class CreateMergeRequest(BaseModel):
 class TaskResponse(BaseModel):
     id: str
     task_type: str
-    status: str
+    status: TaskStatus
     error_message: str | None = None
     error_code: str | None = None
 
@@ -59,6 +60,14 @@ class TaskStatusResponse(TaskResponse):
     progress: int | None = None
     progress_current: int | None = None
     progress_total: int | None = None
+
+    @field_validator("error_message")
+    @classmethod
+    def public_error(cls, value: str | None) -> str | None:
+        # A converter may attach a local path to its exception text.
+        if value and ("\\" in value or re.search(r"(?:^|[^\w])/\S|/\S+/", value)):
+            return "转换失败，请检查源文件或联系管理员"
+        return value
 
 
 def task_response(task) -> TaskResponse:
@@ -88,15 +97,16 @@ def create_merge_task(body: CreateMergeRequest, current_user: User | None = Depe
 @router.get("/{task_id}/status", response_model=TaskStatusResponse)
 def get_task_status(task_id: uuid.UUID, current_user: User | None = Depends(get_optional_user),
                     db: Session = Depends(get_db)):
-    task, _ = load_task(db, task_id, current_user)
+    task, _ = load_task(db, task_id, current_user, status_only=True)
     response = TaskStatusResponse(**task_response(task).model_dump())
     if task.status == "processing":
         try:
             data = redis_client.hgetall(f"task_progress:{task_id}")
             if data:
-                response.progress = max(0, min(100, int(data["progress"])))
-                response.progress_current = int(data["current"])
-                response.progress_total = int(data["total"])
+                progress, current, total = (int(data[key]) for key in ("progress", "current", "total"))
+                response.progress = max(0, min(100, progress))
+                response.progress_current = current
+                response.progress_total = total
         except Exception:
             # Optional progress cannot override the authoritative database state.
             pass

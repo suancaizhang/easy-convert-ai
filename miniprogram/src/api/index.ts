@@ -1,3 +1,4 @@
+import type { TaskType } from '../task-types'
 import { API_BASE, request } from './client'
 import { getToken, handleUnauthorized } from '../utils/storage'
 import { downloadFile, uploadFile } from '../utils/wechat'
@@ -38,7 +39,7 @@ export async function uploadDocument(filePath: string, filename?: string): Promi
 
 export interface CreateTaskBody {
   document_id: string
-  task_type: string
+  task_type: TaskType
   source_document_ids?: string[]
   params?: Record<string, string | number>
 }
@@ -80,16 +81,4 @@ export async function downloadTaskFile(taskId: string, pageIndex?: number): Prom
   return downloadFile(url, { Authorization: `Bearer ${getToken() || ''}` })
 }
 
-export type TaskType =
-  | 'pdf_to_word'
-  | 'word_to_pdf'
-  | 'excel_to_pdf'
-  | 'ppt_to_pdf'
-  | 'pdf_to_image'
-  | 'images_to_pdf'
-  | 'ocr_to_word'
-  | 'pdf_merge'
-  | 'pdf_split'
-  | 'pdf_compress'
-  | 'pdf_rotate'
-  | 'pdf_watermark'
+export type { TaskType } from '../task-types'

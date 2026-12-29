@@ -275,3 +275,18 @@ test('multi-image primary action lazily opens only first page', async () => {
   assert.deepEqual(a.calls.downloads, ['http://127.0.0.1:8111/api/tasks/task-1/download/0'])
   assert.equal(a.calls.previews[0]?.current, '/tmp/page.png')
 })
+
+test('the picker covers every API task and both OCR inputs share all outputs', () => {
+  const project = app()
+  const { TASK_TYPES } = project.load('task-types.ts')
+  const { CONVERSIONS, buildParams } = project.load('conversions.ts')
+  assert.deepEqual(new Set(CONVERSIONS.map(def => def.type)), new Set(TASK_TYPES))
+  const ocr = CONVERSIONS.filter(def => def.type === 'ocr_to_word')
+  assert.deepEqual(ocr.map(def => def.picker).sort(), ['file', 'image'])
+  for (const def of ocr) {
+    for (const output_format of ['docx', 'txt', 'searchable_pdf']) {
+      assert.deepEqual(buildParams(def, { output_format }), { output_format })
+    }
+    assert.throws(() => buildParams(def, { output_format: 'xlsx' }))
+  }
+})
