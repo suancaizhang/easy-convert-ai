@@ -2,10 +2,16 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Download } from "lucide-react";
 import type { ToolStage, ProgressDetail } from "@/lib/useToolPage";
 import { FilePreview } from "@/components/preview";
 import { useI18n } from "@/lib/i18n";
 import type { TranslationKeys } from "@/i18n/types";
+import { SiteNav } from "@/components/ui/SiteNav";
+import { SiteFooter } from "@/components/ui/SiteFooter";
+import { Button } from "@/components/ui/Button";
+import { ToolGlyph, type GlyphKind } from "@/components/ui/ToolGlyph";
+import { cn } from "@/lib/utils";
 
 const STATUS_KEYS: Record<string, keyof TranslationKeys> = {
   waiting: "taskStatus.waiting", processing: "taskStatus.processing",
@@ -15,6 +21,7 @@ const STATUS_KEYS: Record<string, keyof TranslationKeys> = {
 interface ToolPageLayoutProps {
   title: string;
   subtitle?: string;
+  glyph?: GlyphKind;
   stage: ToolStage;
   uploadProgress: number;
   conversionProgress?: number;
@@ -42,17 +49,39 @@ interface ToolPageLayoutProps {
   onClosePreview?: () => void;
   onReset: () => void;
   onCancel?: () => void;
-  /** Extra actions in the done/error stage (e.g. delete button) */
+  /** 结果/错误态的附加操作（如删除文件） */
   extraActions?: ReactNode;
-  /** Footer content shown in idle stage below children (e.g. guest note) */
+  /** 空闲态下方children 之后的说明（如游客提示） */
   footer?: ReactNode;
-  /** Upload zone + params rendered in idle stage */
+  /** 空闲态的上传区与参数 */
   children: ReactNode;
+}
+
+/** 处理中：一页带折角的纸上有一道扫描带从上往下走，像正在被逐行读取 */
+function ScanningSheet() {
+  return (
+    <svg width={56} height={64} viewBox="0 0 28 32" fill="none" aria-hidden="true">
+      <defs>
+        <clipPath id="tg-scan-clip">
+          <path d="M4.5 1.5H17l6.5 6.5v21a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-25a2 2 0 0 1 2-2Z" />
+        </clipPath>
+      </defs>
+      <path d="M4.5 1.5H17l6.5 6.5v21a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-25a2 2 0 0 1 2-2Z" fill="var(--surface-card)" stroke="var(--brand)" strokeWidth="1.5" />
+      <path d="M17 1.5v4.5a2 2 0 0 0 2 2h4.5" stroke="var(--brand)" strokeWidth="1.5" />
+      <g stroke="var(--brand)" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round">
+        <path d="M7 12h10M7 16h10M7 20h7M7 24h9" />
+      </g>
+      <g clipPath="url(#tg-scan-clip)">
+        <rect className="animate-scan" y="0" width="28" height="7" fill="var(--brand)" fillOpacity="0.18" />
+      </g>
+    </svg>
+  );
 }
 
 export function ToolPageLayout({
   title,
   subtitle,
+  glyph,
   stage,
   uploadProgress,
   conversionProgress = 0,
@@ -85,135 +114,160 @@ export function ToolPageLayout({
   children,
 }: ToolPageLayoutProps) {
   const { t } = useI18n();
+
+  const busy = stage === "uploading" || stage === "converting";
+  const percent = stage === "uploading" ? uploadProgress : conversionProgress;
+  const indeterminate = stage === "converting" && conversionProgress <= 0;
+
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8 relative">
-      <Link href="/" className="absolute top-4 left-4 text-sm text-muted hover:text-brand">
-        {backLabel ?? t("nav.backHome")}
-      </Link>
+    <div className="relative flex min-h-screen flex-col">
+      <div className="paper-grain pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
+      <div className="relative z-10 flex flex-1 flex-col">
+        <SiteNav />
 
-      <div className="w-full max-w-2xl space-y-6">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold font-content">{title}</h1>
-          {subtitle && <p className="text-sm text-tertiary mt-1 font-content">{subtitle}</p>}
-        </div>
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-8 md:px-8">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-brand"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+            {backLabel ?? t("nav.backHome")}
+          </Link>
 
-        {error && stage !== "error" && (
-          <div role="alert" className="bg-error-bg text-error-fg text-sm p-3 rounded-md">{error}</div>
-        )}
+          <header className="mb-8 mt-6 flex items-start gap-4">
+            {glyph && (
+              <span className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-card text-brand shadow-sm ring-1 ring-border">
+                <ToolGlyph kind={glyph} size={32} />
+              </span>
+            )}
+            <div className="min-w-0">
+              <h1 className="font-content text-title-lg text-primary">{title}</h1>
+              {subtitle && <p className="mt-1 text-sm text-tertiary">{subtitle}</p>}
+            </div>
+          </header>
 
-        {stage === "idle" && (
-          <>
-            {children}
-            {footer}
-          </>
-        )}
-
-        {stage === "uploading" && (
-          <div className="text-center space-y-2 py-4">
-            <div className="animate-spin w-8 h-8 border-4 border-brand-surface border-t-brand rounded-full mx-auto" />
-            <p className="text-sm text-tertiary">{uploadingLabel ?? t("convert.uploading", { progress: uploadProgress })}</p>
-          </div>
-        )}
-
-        {stage === "converting" && (
-          <div className="text-center space-y-4 py-8">
-            <div className="animate-spin w-10 h-10 border-4 border-brand-surface border-t-brand rounded-full mx-auto" />
-            <p className="text-secondary">{convertingLabel ?? t("convert.converting")}</p>
-
-            {/* Progress bar */}
-            {conversionProgress > 0 && (
-              <div className="w-full max-w-md mx-auto space-y-1">
-                <div className="w-full h-2 bg-brand-surface rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-brand rounded-full transition-all duration-300"
-                    style={{ width: `${conversionProgress}%` }}
-                  />
-                </div>
-                <p className="text-xs text-muted">
-                  {progressLabel
-                    ?? (progressDetail
-                      ? `${progressDetail.current} / ${progressDetail.total}`
-                      : `${conversionProgress}%`)}
-                </p>
+          <section className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
+            {error && stage !== "error" && (
+              <div role="alert" className="flex items-start gap-2.5 border-b border-error-bg bg-error-bg/60 px-5 py-3 text-sm text-error-fg">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+                <span>{error}</span>
               </div>
             )}
 
-            {taskStatus && !conversionProgress && (
-              <p className="text-sm text-muted">{statusLabel ?? t("convert.status", { status: STATUS_KEYS[taskStatus] ? t(STATUS_KEYS[taskStatus]) : taskStatus })}</p>
+            {stage === "idle" && (
+              <div className="space-y-6 p-5 md:p-7">
+                {children}
+                {footer}
+              </div>
             )}
 
-            {/* Cancel button — only when task is still waiting in queue */}
-            {canCancel && onCancel && (
-              <button
-                onClick={onCancel}
-                className="text-sm text-muted hover:text-error-fg font-ui"
-              >
-                {cancelLabel ?? t("cancel.button")}
-              </button>
+            {busy && (
+              <div className="flex flex-col items-center px-6 py-12 text-center">
+                <ScanningSheet />
+                <p className="mt-7 text-[15px] font-medium text-primary">
+                  {stage === "uploading"
+                    ? (uploadingLabel ?? t("convert.uploading", { progress: uploadProgress }))
+                    : (convertingLabel ?? t("convert.converting"))}
+                </p>
+
+                <div className="mt-5 w-full max-w-sm">
+                  <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-well">
+                    {indeterminate ? (
+                      <div className="absolute inset-y-0 w-2/5 animate-slide rounded-full bg-brand/70" />
+                    ) : (
+                      <div
+                        className="relative h-full rounded-full bg-brand transition-[width] duration-300 ease-out"
+                        style={{ width: `${Math.max(percent, 2)}%` }}
+                      />
+                    )}
+                  </div>
+                  {/* 上传阶段标题里已有百分比；转换阶段给出"第 n / N 页"，排队时给出状态 */}
+                  {!indeterminate && stage === "converting" && (
+                    <p className="mt-2.5 text-[13px] text-muted tabular">
+                      {progressLabel
+                        ?? (progressDetail
+                          ? t("progress.converting_pages", { current: progressDetail.current, total: progressDetail.total })
+                          : `${percent}%`)}
+                    </p>
+                  )}
+                  {indeterminate && (
+                    <p className="mt-2.5 text-[13px] text-muted">
+                      {statusLabel ?? t("convert.status", { status: STATUS_KEYS[taskStatus] ? t(STATUS_KEYS[taskStatus]) : taskStatus })}
+                    </p>
+                  )}
+                </div>
+
+                {canCancel && onCancel && (
+                  <Button variant="ghost" size="sm" onClick={onCancel} className="mt-4">
+                    {cancelLabel ?? t("cancel.button")}
+                  </Button>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        {stage === "done" && (
-          <div className="text-center space-y-4 py-8">
-            <div className="w-12 h-12 bg-success-bg rounded-full flex items-center justify-center mx-auto">
-              <svg className="w-6 h-6 text-success-fg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <p className="font-medium">{doneLabel ?? t("convert.done")}</p>
-            {canPreview && onPreview && (
-              <button
-                onClick={onPreview}
-                className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui"
-              >
-                {previewLabel ?? t("convert.previewFile")}
-              </button>
+            {stage === "done" && (
+              <div className="flex flex-col items-center px-6 py-10 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success-bg text-success-fg">
+                  <Check className="h-7 w-7" strokeWidth={2.25} />
+                </div>
+                <h2 className="mt-5 font-content text-title-md text-primary">{doneLabel ?? t("convert.done")}</h2>
+
+                <div className="mt-8 w-full max-w-sm space-y-2.5">
+                  <Button size="lg" onClick={onDownload} className="w-full">
+                    <Download className="h-4 w-4" strokeWidth={2} />
+                    {downloadLabel ?? t("convert.download")}
+                  </Button>
+                  {canPreview && onPreview && (
+                    <Button variant="secondary" size="lg" onClick={onPreview} className="w-full">
+                      {previewLabel ?? t("convert.previewFile")}
+                    </Button>
+                  )}
+                  {/* 继续转换：文字链，和上面两个实心/描边按钮拉开层级 */}
+                  <button
+                    type="button"
+                    onClick={onReset}
+                    className="inline-flex items-center gap-1 pt-2 text-sm text-muted underline decoration-border-strong underline-offset-4 transition-colors hover:text-brand hover:decoration-brand/40"
+                  >
+                    {continueLabel ?? t("convert.continue")}
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                  {extraActions}
+                </div>
+              </div>
             )}
-            <button
-              onClick={onDownload}
-              className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui"
-            >
-              {downloadLabel ?? t("convert.download")}
-            </button>
-            <button
-              onClick={onReset}
-              className="w-full border border-border rounded-md py-3 text-sm hover:bg-page font-ui"
-            >
-              {continueLabel ?? t("convert.continue")}
-            </button>
-            {extraActions}
-          </div>
-        )}
 
-        {stage === "error" && (
-          <div className="text-center space-y-4 py-8">
-            <div className="w-12 h-12 bg-error-bg rounded-full flex items-center justify-center mx-auto">
-              <svg className="w-6 h-6 text-error-fg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </div>
-            <p role="alert" className="text-error-fg">{error}</p>
-            <button
-              onClick={onReset}
-              className="w-full border border-border rounded-md py-3 text-sm hover:bg-page font-ui"
-            >
-              {retryLabel ?? t("convert.retry")}
-            </button>
-            {extraActions}
-          </div>
-        )}
+            {stage === "error" && (
+              <div className="flex flex-col items-center px-6 py-10 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-error-bg text-error-fg">
+                  <AlertCircle className="h-7 w-7" strokeWidth={2} />
+                </div>
+                <h2 className="mt-5 font-content text-title-md text-primary">{t("tool.errorTitle")}</h2>
+                <p role="alert" className="mt-2 max-w-md text-sm leading-relaxed text-tertiary">
+                  {error}
+                </p>
+                <div className="mt-7 w-full max-w-sm space-y-2.5">
+                  <Button variant="secondary" size="lg" onClick={onReset} className="w-full">
+                    {retryLabel ?? t("convert.retry")}
+                  </Button>
+                  {extraActions}
+                </div>
+              </div>
+            )}
+          </section>
 
-        {/* 站内预览区域 */}
-        {showPreview && taskId && taskType && onClosePreview && (
-          <FilePreview
-            taskId={taskId}
-            taskType={taskType}
-            open={showPreview}
-            onClose={onClosePreview}
-          />
-        )}
+          {/* 站内预览：紧贴操作面板下方 */}
+          {showPreview && taskId && taskType && onClosePreview && (
+            <FilePreview
+              taskId={taskId}
+              taskType={taskType}
+              open={showPreview}
+              onClose={onClosePreview}
+            />
+          )}
+        </main>
+
+        <SiteFooter compact />
       </div>
-    </main>
+    </div>
   );
 }

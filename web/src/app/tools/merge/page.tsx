@@ -1,10 +1,14 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
+import { ArrowDown, ArrowUp, FileText, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone, formatSize } from "@/components/ui/Dropzone";
+import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 const MAX_FILES = 20;
 const MAX_SIZE = 20 * 1024 * 1024;
@@ -14,7 +18,6 @@ export default function MergePage() {
   const { t } = useI18n();
   const [files, setFiles] = useState<File[]>([]);
   const [localError, setLocalError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createTask = useCallback(async (documentIds: string[]) => {
     const task = await api.post<{ id: string }>("/api/tasks/create", {
@@ -27,8 +30,7 @@ export default function MergePage() {
 
   const tool = useToolPage({ createTask });
 
-  const addFiles = (newFiles: FileList | File[]) => {
-    const incoming = Array.from(newFiles);
+  const addFiles = (incoming: File[]) => {
     const valid: File[] = [];
 
     for (const f of incoming) {
@@ -54,21 +56,17 @@ export default function MergePage() {
     });
   };
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
-  }, [t]);
-
   const handleRemove = (index: number) => {
     setFiles((prev) => prev.filter((_, i) => i !== index));
     setLocalError("");
   };
 
-  const handleMoveUp = (index: number) => {
-    if (index === 0) return;
+  const handleMove = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= files.length) return;
     setFiles((prev) => {
       const next = [...prev];
-      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+      [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
   };
@@ -86,13 +84,13 @@ export default function MergePage() {
     tool.reset();
     setFiles([]);
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   return (
     <ToolPageLayout
       title={t("taskType.pdfMerge")}
       subtitle={t("pdf.merge.subtitle")}
+      glyph="pdf_merge"
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
@@ -114,63 +112,70 @@ export default function MergePage() {
       onClosePreview={tool.closePreview}
       onReset={handleReset}
     >
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept=".pdf,.png,.jpg,.jpeg,.webp"
-          multiple
-          onChange={(e) => {
-            if (e.target.files) addFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        <p className="text-tertiary">{t("convert.dropzone")}</p>
-        <p className="text-xs text-muted mt-2">{t("pdf.merge.hint", { max: MAX_FILES })}</p>
-      </div>
+      <Dropzone
+        onFiles={addFiles}
+        accept=".pdf,.png,.jpg,.jpeg,.webp"
+        multiple
+        compact={files.length > 0}
+        label={files.length ? t("pdf.dropzone") : t("convert.dropzone")}
+        hint={t("pdf.merge.hint", { max: MAX_FILES })}
+      />
 
       {files.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-medium">{t("pdf.merge.selected", { count: files.length })}</p>
-          {files.map((f, i) => (
-            <div key={`${f.name}-${i}`} className="flex items-center gap-2 p-2 bg-page rounded-md text-sm">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); handleMoveUp(i); }}
-                aria-label={t("pdf.merge.moveUp")}
-                disabled={i === 0}
-                className="text-muted hover:text-brand disabled:opacity-30"
-              >
-                ↑
-              </button>
-              <span className="flex-1 truncate">{f.name}</span>
-              <span className="text-muted text-xs">{(f.size / 1024 / 1024).toFixed(1)}MB</span>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); handleRemove(i); }}
-                aria-label={t("convert.removeFile")}
-                className="text-muted hover:text-error-fg"
-              >
-                ×
-              </button>
-            </div>
-          ))}
+          <p className="text-[13px] font-medium text-secondary">
+            {t("pdf.merge.selected", { count: files.length })}
+          </p>
+          <ol className="space-y-1.5">
+            {files.map((f, i) => {
+              const ext = (f.name.split(".").pop() ?? "").toUpperCase();
+              const isImage = ["PNG", "JPG", "JPEG", "WEBP"].includes(ext);
+              return (
+                <li
+                  key={`${f.name}-${f.size}-${i}`}
+                  className="grid grid-cols-[auto_auto_1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-well/50 px-3 py-2.5 transition-colors hover:bg-well sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto]"
+                >
+                  <span className="tabular w-5 text-center text-xs text-faint">{i + 1}</span>
+                  <span className={cn("flex h-8 w-8 items-center justify-center rounded-md", isImage ? "bg-accent-surface text-accent-text" : "bg-brand-surface text-brand")}>
+                    <FileText className="h-4 w-4" strokeWidth={1.75} />
+                  </span>
+                  {/* 文件名：永远拿到剩余宽度，不被类型/大小挤掉 */}
+                  <span className="min-w-0 truncate text-sm text-primary">{f.name}</span>
+                  <span className="col-start-3 flex items-center gap-2 text-xs text-muted sm:col-start-auto sm:shrink-0">
+                    <span>{ext} · {formatSize(f.size)}</span>
+                    <span className="inline-flex sm:hidden">
+                      <button type="button" onClick={() => handleMove(i, -1)} aria-label={t("pdf.merge.moveUp")} disabled={i === 0} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-card hover:text-brand disabled:opacity-30">
+                        <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                      <button type="button" onClick={() => handleMove(i, 1)} aria-label={t("pdf.merge.moveDown")} disabled={i === files.length - 1} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-card hover:text-brand disabled:opacity-30">
+                        <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                      <button type="button" onClick={() => handleRemove(i)} aria-label={t("convert.removeFile")} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-error-bg hover:text-error-fg">
+                        <X className="h-4 w-4" strokeWidth={2} />
+                      </button>
+                    </span>
+                  </span>
+                  <span className="hidden shrink-0 sm:inline-flex">
+                    <button type="button" onClick={() => handleMove(i, -1)} aria-label={t("pdf.merge.moveUp")} disabled={i === 0} className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-card hover:text-brand disabled:opacity-30 disabled:hover:bg-transparent">
+                      <ArrowUp className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                    <button type="button" onClick={() => handleMove(i, 1)} aria-label={t("pdf.merge.moveDown")} disabled={i === files.length - 1} className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-card hover:text-brand disabled:opacity-30 disabled:hover:bg-transparent">
+                      <ArrowDown className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                    <button type="button" onClick={() => handleRemove(i)} aria-label={t("convert.removeFile")} className="flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-error-bg hover:text-error-fg">
+                      <X className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
         </div>
       )}
 
-      <button
-        onClick={handleStart}
-        disabled={files.length < 2}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui disabled:opacity-50 disabled:cursor-not-allowed"
-      >
+      <Button size="lg" onClick={handleStart} disabled={files.length < 2} className="w-full">
         {t("pdf.merge.start", { count: files.length })}
-      </button>
+      </Button>
     </ToolPageLayout>
   );
 }

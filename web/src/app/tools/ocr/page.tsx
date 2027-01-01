@@ -1,13 +1,17 @@
 "use client";
 
-import { useState, useCallback, useRef, Suspense } from "react";
+import { useState, useCallback, Suspense } from "react";
 import { useRouter } from "next/navigation";
+import { Info } from "lucide-react";
 import { api } from "@/lib/api";
 import type { OcrOutputFormat as OutputFormat } from "@/task-types";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone, FileChip } from "@/components/ui/Dropzone";
+import { Field, SegmentedChoice } from "@/components/ui/Form";
+import { Button } from "@/components/ui/Button";
 
 const ACCEPTED_TYPES = [
   "application/pdf",
@@ -40,7 +44,6 @@ function OcrPageInner() {
   const [file, setFile] = useState<File | null>(null);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("docx");
   const [localError, setLocalError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createTask = useCallback(
     async (documentIds: string[]) => {
@@ -59,7 +62,9 @@ function OcrPageInner() {
 
   const tool = useToolPage({ createTask });
 
-  const handleFileSelect = (f: File) => {
+  const handleFiles = (picked: File[]) => {
+    const f = picked[0];
+    if (!f) return;
     const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
     const validExts = ["pdf", "png", "jpg", "jpeg", "webp"];
     if (!ACCEPTED_TYPES.includes(f.type) && !validExts.includes(ext)) {
@@ -73,12 +78,6 @@ function OcrPageInner() {
     setFile(f);
     setLocalError("");
   };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) handleFileSelect(f);
-  }, [t]);
 
   const handleSubmit = async () => {
     if (!file || loading) return;
@@ -94,22 +93,13 @@ function OcrPageInner() {
     tool.reset();
     setFile(null);
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
-
-  const loginPrompt = !loading && !user ? (
-    <p className="text-center text-sm text-amber-600 bg-amber-50 rounded-md px-3 py-2">
-      {t("ocr.loginRequired")}
-      <a href="/login" className="font-medium underline hover:text-amber-800">
-        {t("ocr.loginLink")}
-      </a>
-    </p>
-  ) : null;
 
   return (
     <ToolPageLayout
       title={t("ocr.title")}
       subtitle={t("ocr.subtitle")}
+      glyph="ocr_to_word"
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
@@ -138,80 +128,43 @@ function OcrPageInner() {
       onPreview={tool.preview}
       onClosePreview={tool.closePreview}
       onReset={handleReset}
-      footer={loginPrompt}
     >
-      {/* Drop zone */}
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
+      <Dropzone
+        onFiles={handleFiles}
+        accept=".pdf,.png,.jpg,.jpeg,.webp"
+        label={t("ocr.dropzone")}
+        hint={t("ocr.dropzoneHint")}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept=".pdf,.png,.jpg,.jpeg,.webp"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelect(f);
-          }}
-        />
-        {file ? (
-          <div className="relative">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setFile(null);
-                setLocalError("");
-                if (fileInputRef.current) fileInputRef.current.value = "";
-              }}
-              className="absolute -top-2 -right-2 w-6 h-6 bg-gray-200 hover:bg-red-100 text-tertiary hover:text-error-fg rounded-full flex items-center justify-center text-sm"
-              title={t("convert.removeFile")}
-            >
-              ×
-            </button>
-            <p className="font-medium">{file.name}</p>
-            <p className="text-sm text-tertiary mt-1">
-              {(file.size / 1024 / 1024).toFixed(2)} MB
-            </p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-tertiary">{t("ocr.dropzone")}</p>
-            <p className="text-xs text-muted mt-2">{t("ocr.dropzoneHint")}</p>
-          </div>
+        {file && (
+          <FileChip file={file} onRemove={() => setFile(null)} removeLabel={t("convert.removeFile")} />
         )}
-      </div>
+      </Dropzone>
 
-      {/* Output format selector */}
-      <div>
-        <label className="block text-sm font-medium mb-2">{t("ocr.outputFormat")}</label>
-        <div className="grid grid-cols-3 gap-2">
-          {OUTPUT_FORMATS.map((fmt) => (
-            <button
-              key={fmt.value}
-              onClick={() => setOutputFormat(fmt.value)}
-              className={`px-3 py-2 rounded-md text-sm border transition-colors ${
-                outputFormat === fmt.value
-                  ? "border-brand bg-brand-surface text-brand"
-                  : "border-border hover:border-brand-light"
-              }`}
-            >
-              {t(fmt.labelKey)}
-            </button>
-          ))}
+      <Field label={t("ocr.outputFormat")}>
+        <SegmentedChoice
+          label={t("ocr.outputFormat")}
+          options={OUTPUT_FORMATS.map((fmt) => ({ value: fmt.value, label: t(fmt.labelKey) }))}
+          value={outputFormat}
+          onChange={setOutputFormat}
+          className="max-sm:!grid-cols-1"
+        />
+      </Field>
+
+      {!loading && !user && (
+        <div className="flex items-start gap-2.5 rounded-md bg-accent-surface px-3.5 py-2.5 text-[13px] text-accent-text">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+          <span>
+            {t("ocr.loginRequired")}
+            <a href="/login" className="font-medium underline underline-offset-2 hover:text-accent">
+              {t("ocr.loginLink")}
+            </a>
+          </span>
         </div>
-      </div>
+      )}
 
-      <button
-        onClick={handleSubmit}
-        disabled={!file || loading}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui disabled:opacity-50 disabled:cursor-not-allowed"
-      >
+      <Button size="lg" onClick={handleSubmit} disabled={!file || loading} className="w-full">
         {t("ocr.startConvert")}
-      </button>
+      </Button>
     </ToolPageLayout>
   );
 }

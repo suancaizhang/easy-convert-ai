@@ -69,7 +69,7 @@ export function ImagePreview({ taskId }: ImagePreviewProps) {
 
   if (error || imageUrls.length === 0) {
     return (
-      <div className="flex items-center justify-center py-12 text-red-500 text-sm">
+      <div className="flex items-center justify-center py-12 text-sm text-error-fg">
         {t("preview.loadFailed")}
       </div>
     );
@@ -80,13 +80,13 @@ export function ImagePreview({ taskId }: ImagePreviewProps) {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-4">
         {imageUrls.map((url, index) => (
           <PhotoView key={index} src={url}>
-            <div className="relative cursor-pointer border rounded overflow-hidden hover:shadow-md transition-shadow">
+            <div className="relative cursor-pointer overflow-hidden rounded-lg border border-border bg-well hover:shadow-md transition-shadow">
               <img
                 src={url}
-                alt={`Page ${index + 1}`}
+                alt={t("preview.page", { current: index + 1, total: imageUrls.length })}
                 className="w-full h-auto object-contain"
               />
-              <span className="absolute bottom-1 right-1 bg-black/60 text-white text-xs px-1.5 py-0.5 rounded">
+              <span className="tabular absolute bottom-1.5 right-1.5 rounded bg-brand/85 px-1.5 py-0.5 text-[11px] text-on-brand">
                 {index + 1}/{imageUrls.length}
               </span>
             </div>

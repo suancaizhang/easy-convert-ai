@@ -3,76 +3,89 @@
 @tailwind utilities;
 
 @layer base {
-  @font-face {
-    font-family: "Luo";
-    src: url("/fonts/Luo-Regular.woff2") format("woff2");
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
-    unicode-range: U+4E00-9FFF, U+3000-303F, U+FF00-FFEF, U+2000-206F,
-      U+2E80-2EFF, U+3400-4DBF, U+20000-2A6DF, U+F900-FAFF;
-  }
-
   :root {
-    /* 表面层级 */
-    --surface-page: #f5f4ed;
-    --surface-card: #faf9f5;
-    --surface-dark: #30302e;
+    /* 纸面：由浅到深的三层暖灰纸色 */
+    --surface-page: #f4f2ec;
+    --surface-card: #fbfaf7;
+    --surface-well: #ecebe4;
+    --surface-dark: #1f3d3b;
 
-    /* 文字层级 */
-    --text-primary: #141413;
-    --text-secondary: #3d3d3a;
-    --text-tertiary: #504e49;
-    --text-muted: #6b6a64;
-    --text-on-brand: #ffffff;
+    /* 文字：四层墨色 */
+    --text-primary: #1c1b18;
+    --text-secondary: #44433e;
+    --text-tertiary: #615f58;
+    --text-muted: #6f6c64;
+    --text-faint: #7a7668;
+    --text-on-brand: #f6f4ee;
 
-    /* 品牌 */
-    --brand: #1B365D;
-    --brand-hover: #152b4d;
-    --brand-light: #2D5A8A;
-    --brand-surface: #E4ECF5;
+    /* 品牌：墨青（ink teal） */
+    --brand: #1f3d3b;
+    --brand-hover: #183130;
+    --brand-light: #2e5755;
+    --brand-surface: #e4ebe8;
+    --brand-surface-strong: #cfdedb;
 
-    /* 边框 */
-    --border: #e8e6dc;
-    --border-soft: #e5e3d8;
+    /* 点缀：琥珀（只在"转换时刻"出现） */
+    --accent: #d9822b;
+    --accent-hover: #c4711f;
+    --accent-text: #9a5511;
+    --accent-surface: #f7e7d4;
 
-    /* 功能色 */
-    --success-bg: #e8f0e4;
-    --success-fg: #3d6b35;
-    --error-bg: #f0e0d8;
-    --error-fg: #8b4513;
-    --warning-bg: #f5ecd8;
-    --warning-fg: #7a5c1e;
+    /* 边框：暖色发丝线 */
+    --border: #e4e1d8;
+    --border-soft: #ebe8e0;
+    --border-strong: #cbc6ba;
+
+    /* 功能色：与纸色同温 */
+    --success-bg: #e2eee1;
+    --success-fg: #2f6b3f;
+    --error-bg: #f6e2db;
+    --error-fg: #a63d2a;
+    --warning-bg: #f5ebd1;
+    --warning-fg: #7a5a14;
 
     /* 圆角 */
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --radius-xl: 16px;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
 
-    /* 字体栈 */
-    --font-serif-zh: "Luo", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", Georgia, serif;
-    --font-serif-en: Charter, Georgia, Palatino, "Times New Roman", serif;
-    --font-serif-sea: Charter, Georgia, -apple-system, "Segoe UI", sans-serif;
-    --font-ui: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-    --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, monospace;
+    /* 焦点环 */
+    --ring: rgba(31, 61, 59, 0.35);
+    /* 滑杆已填充比例，由组件按当前值写入 */
+    --pct: 0%;
 
-    /* 默认内容字体（中文） */
+    /* 字体栈。--font-inter / --font-newsreader / --font-anuphan 由 next/font
+       在 <html> 上以内联样式注入；这里的声明是它们未加载时的兜底。 */
+    --font-inter: Inter;
+    --font-newsreader: "Newsreader";
+    --font-anuphan: Anuphan;
+    --font-thai-serif: "Noto Serif Thai";
+    --font-noto-serif-sc: "Noto Serif SC";
+
+    --cjk-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    --font-serif-zh: var(--font-noto-serif-sc), "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", serif;
+    --font-serif-en: var(--font-newsreader), Charter, Georgia, "Times New Roman", serif;
+    --font-ui: var(--font-inter), -apple-system, "Segoe UI", Helvetica, Arial, var(--cjk-sans);
+    --font-ui-th: var(--font-anuphan), var(--font-inter), "Segoe UI", Arial, sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", Consolas, monospace;
+
+    /* 标题字体：默认中文 */
     --font-content: var(--font-serif-zh);
   }
 
-  /* 按语言切换内容字体 */
+  /* 按语言切换标题与界面字体 */
   html[lang="zh-CN"] { --font-content: var(--font-serif-zh); }
   html[lang="en"]    { --font-content: var(--font-serif-en); }
-  html[lang="th"],
   html[lang="vi"],
   html[lang="id"],
   html[lang="ms"],
-  html[lang="fil"]   { --font-content: var(--font-serif-sea); }
+  html[lang="fil"]   { --font-content: var(--font-serif-en); }
+  html[lang="th"]   { --font-content: var(--font-thai-serif), var(--font-anuphan), var(--font-serif-en); --font-ui: var(--font-ui-th); }
 
   /* 排版微调 */
   html[lang="zh-CN"] {
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
     line-height: 1.6;
   }
 
@@ -81,10 +94,109 @@
     line-height: 1.55;
   }
 
+  /* 泰文声调上下叠加、越南语声调多，行高需要更松 */
+  html[lang="th"] {
+    line-height: 1.75;
+  }
+
+  html[lang="vi"] {
+    line-height: 1.6;
+  }
+
   body {
     background-color: var(--surface-page);
     color: var(--text-primary);
+    font-family: var(--font-ui);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--brand-surface-strong);
+    color: var(--text-primary);
+  }
+
+  /* 键盘焦点：统一墨青焦点环，鼠标点击不显示 */
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-faint);
+  }
+
+  /* 细滚动条，与纸色一致 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+@layer utilities {
+  /* 纸纹：极淡的颗粒，让大面积底色有"纸"的材质而不是塑料 */
+  .paper-grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.25 0 0 0 0 0.18 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* 滑杆：轨道已填充部分用 --pct 做渐变断点 */
+  .range-input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--brand) var(--pct, 0%), var(--surface-well) var(--pct, 0%));
+  }
+  .range-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 999px;
+    background: var(--brand);
+    border: 2.5px solid var(--surface-card);
+    box-shadow: 0 1px 3px rgba(58, 46, 28, 0.25);
+    transition: transform 0.15s ease-out;
+  }
+  .range-input:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+  .range-input::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--surface-well);
+  }
+  .range-input::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--brand);
+  }
+  .range-input::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--brand);
+    border: 2.5px solid var(--surface-card);
+    box-shadow: 0 1px 3px rgba(58, 46, 28, 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

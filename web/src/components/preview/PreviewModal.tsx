@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { Button } from "@/components/ui/Button";
 
 interface PreviewModalProps {
   open: boolean;
@@ -17,37 +19,47 @@ interface PreviewModalProps {
 export function PreviewModal({ open, onClose, children }: PreviewModalProps) {
   const { t } = useI18n();
 
-  // 移动端全屏时禁止 body 滚动
+  // 移动端全屏时禁止 body 滚动；Escape 关闭
   useEffect(() => {
     if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
 
     const mql = window.matchMedia("(max-width: 767px)");
     if (mql.matches) {
       document.body.style.overflow = "hidden";
       return () => {
         document.body.style.overflow = "";
+        document.removeEventListener("keydown", onKey);
       };
     }
-  }, [open]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-card flex flex-col md:static md:z-auto md:w-full md:mt-6 md:border md:rounded-lg overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 md:py-2 md:bg-page border-b shrink-0">
-        <span className="font-medium text-sm md:text-secondary">{t("preview.title")}</span>
-        <button
-          onClick={onClose}
-          className="text-tertiary hover:text-primary p-1 md:text-muted md:hover:text-secondary text-sm"
-          aria-label={t("preview.close")}
-        >
-          <svg className="w-5 h-5 md:hidden" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("preview.title")}
+      className="fixed inset-0 z-50 flex flex-col bg-card animate-fade-in md:static md:z-auto md:mt-6 md:animate-none md:rounded-xl md:border md:shadow-md md:[role:region]"
+    >
+      <div className="flex shrink-0 items-center justify-between border-b border-border-soft bg-card px-4 py-2.5">
+        <span className="text-sm font-medium text-secondary">{t("preview.title")}</span>
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("preview.close")}>
+          <span className="md:hidden">
+            <X className="h-5 w-5" strokeWidth={2} />
+          </span>
           <span className="hidden md:inline">{t("preview.close")}</span>
-        </button>
+          <span className="hidden md:inline">
+            <X className="h-4 w-4" strokeWidth={2} />
+          </span>
+        </Button>
       </div>
-      <div className="flex-1 min-h-0 md:max-h-[70vh] overflow-auto">{children}</div>
+      <div className="min-h-0 flex-1 overflow-auto md:max-h-[70vh]">{children}</div>
     </div>
   );
 }

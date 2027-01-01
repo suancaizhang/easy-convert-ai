@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone, FileChip } from "@/components/ui/Dropzone";
+import { Field, SegmentedChoice, TextInput } from "@/components/ui/Form";
+import { Button } from "@/components/ui/Button";
 
 const MAX_SIZE = 20 * 1024 * 1024;
 const ANGLE_OPTIONS = [
@@ -19,7 +22,6 @@ export default function RotatePage() {
   const [angle, setAngle] = useState(90);
   const [pages, setPages] = useState("all");
   const [localError, setLocalError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createTask = useCallback(async (documentIds: string[]) => {
     const task = await api.post<{ id: string }>("/api/tasks/create", {
@@ -32,7 +34,9 @@ export default function RotatePage() {
 
   const tool = useToolPage({ createTask });
 
-  const handleFileSelect = (f: File) => {
+  const handleFiles = (picked: File[]) => {
+    const f = picked[0];
+    if (!f) return;
     if (!f.name.toLowerCase().endsWith(".pdf")) {
       setLocalError(t("pdf.onlyPdf"));
       return;
@@ -44,12 +48,6 @@ export default function RotatePage() {
     setFile(f);
     setLocalError("");
   };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) handleFileSelect(f);
-  }, [t]);
 
   const handleStart = async () => {
     if (!file) return;
@@ -63,13 +61,13 @@ export default function RotatePage() {
     setAngle(90);
     setPages("all");
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   return (
     <ToolPageLayout
       title={t("taskType.pdfRotate")}
       subtitle={t("pdf.rotate.subtitle")}
+      glyph="pdf_rotate"
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
@@ -91,77 +89,45 @@ export default function RotatePage() {
       onClosePreview={tool.closePreview}
       onReset={handleReset}
     >
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
+      <Dropzone
+        onFiles={handleFiles}
+        accept=".pdf"
+        label={t("pdf.dropzone")}
+        hint={t("pdf.maxSize")}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept=".pdf"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelect(f);
-          }}
-        />
-        {file ? (
-          <div>
-            <p className="font-medium">{file.name}</p>
-            <p className="text-sm text-tertiary mt-1">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-tertiary">{t("pdf.dropzone")}</p>
-            <p className="text-xs text-muted mt-2">{t("pdf.maxSize")}</p>
-          </div>
+        {file && (
+          <FileChip file={file} onRemove={() => setFile(null)} removeLabel={t("convert.removeFile")} />
         )}
-      </div>
+      </Dropzone>
 
       {file && (
         <>
-          <div>
-            <label className="block text-sm font-medium mb-2">{t("pdf.rotate.angle")}</label>
-            <div className="grid grid-cols-3 gap-2">
-              {ANGLE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  onClick={() => setAngle(opt.value)}
-                  className={`px-3 py-2 rounded-md text-sm border ${
-                    angle === opt.value
-                      ? "border-brand bg-brand-surface text-brand"
-                      : "border-border hover:border-brand-light"
-                  }`}
-                >
-                  {t(opt.label)}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Field label={t("pdf.rotate.angle")}>
+            <SegmentedChoice
+              label={t("pdf.rotate.angle")}
+              options={ANGLE_OPTIONS.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+              value={angle}
+              onChange={setAngle}
+            />
+          </Field>
 
-          <div>
-            <label className="block text-sm font-medium mb-2">{t("pdf.rotate.pages")}</label>
-            <input
-              type="text"
+          <Field label={t("pdf.rotate.pages")} htmlFor="rotate-pages" hint={t("pdf.rotate.hint")}>
+            <TextInput
+              id="rotate-pages"
               value={pages}
               onChange={(e) => setPages(e.target.value)}
               placeholder={t("pdf.rotate.placeholder")}
-              className="w-full border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="tabular"
+              autoComplete="off"
+              spellCheck={false}
             />
-            <p className="text-xs text-muted mt-1">{t("pdf.rotate.hint")}</p>
-          </div>
+          </Field>
         </>
       )}
 
-      <button
-        onClick={handleStart}
-        disabled={!file}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui disabled:opacity-50 disabled:cursor-not-allowed"
-      >
+      <Button size="lg" onClick={handleStart} disabled={!file} className="w-full">
         {t("pdf.rotate.start")}
-      </button>
+      </Button>
     </ToolPageLayout>
   );
 }

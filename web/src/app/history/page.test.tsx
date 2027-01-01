@@ -33,16 +33,19 @@ it("requires confirmation and removes a history entry only after successful dele
     id: "source", filename: "a.pdf", file_type: "pdf", file_size: 50, created_at: "2026-01-01T00:00:00Z",
   }] });
   const remove = vi.spyOn(api, "delete").mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
-  vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
-  const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
   render(<I18nProvider><HistoryPage /></I18nProvider>);
   const button = await screen.findByTitle(getTranslation("history.delete"));
+  // 第一次点击只展开行内确认，不会发请求
   fireEvent.click(button);
   expect(remove).not.toHaveBeenCalled();
-  fireEvent.click(button);
-  await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(getTranslation("history.deleteFailed")));
+  const confirmRow = screen.getByText(getTranslation("history.deleteTitle")).parentElement!;
+  fireEvent.click(within(confirmRow).getByRole("button", { name: getTranslation("history.delete") }));
+  // 删除失败：错误就地显示，记录保留
+  expect(await screen.findByRole("alert")).toHaveTextContent(getTranslation("history.deleteFailed"));
   expect(screen.getByText("a.pdf")).toBeInTheDocument();
   fireEvent.click(button);
+  const confirmAgain = await screen.findByText(getTranslation("history.deleteTitle"));
+  fireEvent.click(within(confirmAgain.parentElement!).getByRole("button", { name: getTranslation("history.delete") }));
   expect(await screen.findByText(getTranslation("history.empty"))).toBeInTheDocument();
   expect(remove).toHaveBeenCalledWith("/api/documents/source");
 });

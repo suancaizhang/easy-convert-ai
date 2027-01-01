@@ -1,10 +1,14 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone, FileChip } from "@/components/ui/Dropzone";
+import { ChoiceButton, Field, RangeInput, TextInput } from "@/components/ui/Form";
+import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 const MAX_SIZE = 20 * 1024 * 1024;
 const POSITION_OPTIONS = [
@@ -22,7 +26,6 @@ export default function WatermarkPage() {
   const [opacity, setOpacity] = useState(0.3);
   const [position, setPosition] = useState("center");
   const [localError, setLocalError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createTask = useCallback(async (documentIds: string[]) => {
     const task = await api.post<{ id: string }>("/api/tasks/create", {
@@ -35,7 +38,9 @@ export default function WatermarkPage() {
 
   const tool = useToolPage({ createTask });
 
-  const handleFileSelect = (f: File) => {
+  const handleFiles = (picked: File[]) => {
+    const f = picked[0];
+    if (!f) return;
     if (!f.name.toLowerCase().endsWith(".pdf")) {
       setLocalError(t("pdf.onlyPdf"));
       return;
@@ -47,12 +52,6 @@ export default function WatermarkPage() {
     setFile(f);
     setLocalError("");
   };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) handleFileSelect(f);
-  }, [t]);
 
   const handleStart = async () => {
     if (!file) return;
@@ -71,13 +70,13 @@ export default function WatermarkPage() {
     setOpacity(0.3);
     setPosition("center");
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   return (
     <ToolPageLayout
       title={t("taskType.pdfWatermark")}
       subtitle={t("pdf.watermark.subtitle")}
+      glyph="pdf_watermark"
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
@@ -99,88 +98,58 @@ export default function WatermarkPage() {
       onClosePreview={tool.closePreview}
       onReset={handleReset}
     >
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
+      <Dropzone
+        onFiles={handleFiles}
+        accept=".pdf"
+        label={t("pdf.dropzone")}
+        hint={t("pdf.maxSize")}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept=".pdf"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelect(f);
-          }}
-        />
-        {file ? (
-          <div>
-            <p className="font-medium">{file.name}</p>
-            <p className="text-sm text-tertiary mt-1">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-tertiary">{t("pdf.dropzone")}</p>
-            <p className="text-xs text-muted mt-2">{t("pdf.maxSize")}</p>
-          </div>
+        {file && (
+          <FileChip file={file} onRemove={() => setFile(null)} removeLabel={t("convert.removeFile")} />
         )}
-      </div>
+      </Dropzone>
 
       {file && (
         <>
-          <div>
-            <label className="block text-sm font-medium mb-2">{t("pdf.watermark.text")}</label>
-            <input
-              type="text"
+          <Field label={t("pdf.watermark.text")} htmlFor="wm-text">
+            <TextInput
+              id="wm-text"
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t("pdf.watermark.placeholder")}
-              className="w-full border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="block text-sm font-medium mb-2">{t("pdf.watermark.opacity", { value: Math.round(opacity * 100) })}</label>
-            <input
-              type="range"
-              min="5"
-              max="100"
+          <Field label={t("pdf.watermark.opacity", { value: Math.round(opacity * 100) })} htmlFor="wm-opacity">
+            <RangeInput
+              id="wm-opacity"
+              min={5}
+              max={100}
               value={Math.round(opacity * 100)}
               onChange={(e) => setOpacity(Number(e.target.value) / 100)}
-              className="w-full"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="block text-sm font-medium mb-2">{t("pdf.watermark.position")}</label>
-            <div className="grid grid-cols-3 gap-2">
+          {/* 位置：居中独占一行，四个角一行，和页面上的实际方位对应 */}
+          <Field label={t("pdf.watermark.position")}>
+            <div role="radiogroup" aria-label={t("pdf.watermark.position")} className="grid grid-cols-4 gap-2">
               {POSITION_OPTIONS.map((opt) => (
-                <button
+                <ChoiceButton
                   key={opt.value}
-                  onClick={() => setPosition(opt.value)}
-                  className={`px-3 py-2 rounded-md text-sm border ${
-                    position === opt.value
-                      ? "border-brand bg-brand-surface text-brand"
-                      : "border-border hover:border-brand-light"
-                  }`}
-                >
-                  {t(opt.label)}
-                </button>
+                  option={{ value: opt.value, label: t(opt.label) }}
+                  selected={position === opt.value}
+                  onChange={setPosition}
+                  className={cn(opt.value === "center" && "col-span-4")}
+                />
               ))}
             </div>
-          </div>
+          </Field>
         </>
       )}
 
-      <button
-        onClick={handleStart}
-        disabled={!file || !text.trim()}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui disabled:opacity-50 disabled:cursor-not-allowed"
-      >
+      <Button size="lg" onClick={handleStart} disabled={!file || !text.trim()} className="w-full">
         {t("pdf.watermark.start")}
-      </button>
+      </Button>
     </ToolPageLayout>
   );
 }
