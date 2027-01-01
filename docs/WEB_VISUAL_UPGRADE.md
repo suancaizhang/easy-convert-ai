@@ -5,7 +5,7 @@
 ## 1. 这次做了什么（概要）
 
 - **设计系统**：`web/src/app/globals.css` 定义全部令牌——纸色底（`--surface-page #f4f2ec`）、墨青品牌色（`--brand #1f3d3b`）、琥珀强调色（`--accent #d9822b`，仅用于「AI 时刻」）、暖褐阴影（不用纯黑）、纸纹 `.paper-grain`、统一 `:focus-visible`、自定义滑杆 `.range-input`；`web/tailwind.config.ts` 负责映射。
-- **字体**：`next/font/google` 自托管——Inter（界面）、Newsreader（拉丁衬线 / 字标）、Anuphan + Noto Serif Thai（泰文）、Noto Serif SC（中文衬线标题）；按语言设置 `--font-content`。原先 `public/fonts/Luo-Regular.woff2` 只有 1129 字的子集（「驱」「册」等常用字会回退到系统宋体），已删除。
+- **字体**：经 npm 包自托管（`@fontsource-variable/*`：Inter 界面、Newsreader 拉丁衬线 / 字标、Anuphan + Noto Serif Thai 泰文、Noto Serif SC 中文衬线标题），按语言设置 `--font-content`。`web/scripts/gen-font-css.mjs` 从字体包生成 `web/src/fonts/*.css`（剔除 Fontsource 的 `extra` 兜底分片），回退度量的 `@font-face` 写在 `globals.css`。不用 `next/font/google`：它会在构建期向 Google Fonts 发起上百个请求，CI 与镜像构建都因此失败过（release-check run 53089518407）。原先 `public/fonts/Luo-Regular.woff2` 只有 1129 字的子集（「驱」「册」等常用字会回退到系统宋体），已删除。
 - **基础组件**（`web/src/components/ui/`）：`ToolGlyph`（12 个手绘 SVG 工具图标：狗耳 = PDF 身份，源→目标语法）、`Logo`、`Button`、`Dropzone` / `FileChip`、`Form`（Field / TextInput / ChoiceButton / SegmentedChoice / RangeInput）、`LocaleMenu`（自定义列表框替代原生 select）、`SiteNav`、`SiteFooter`、`HeroSheets`、`AuthShell`。
 - **页面**：首页、转换、登录、注册、历史、7 个工具页全部迁移；`ToolPageLayout` 统一 空闲 / 上传 / 排队 / 处理中 / 完成 / 错误 六态；favicon `src/app/icon.svg`。
 - **i18n**：7 种语言（zh-CN / en / id / vi / th / fil / ms）补齐新键，中文标点规范化。
@@ -17,7 +17,9 @@
 |---|---|---|
 | `npx tsc --noEmit` | 本机 | 通过 |
 | `npx vitest run` | 本机 | 13 个文件 42 个用例通过 |
-| `npx next build` | 本机（先停掉 dev server） | 通过，17 个路由全部静态生成；构建期访问 Google Fonts 多次 `ECONNRESET` 重试后成功 |
+| `npx next build` | 本机（先停掉 dev server） | 通过，17 个路由全部静态生成 |
+| `npx next build`，代理指向死端口 | 本机 | 通过，日志里零抓取 / 零重试；产物 118 个字体文件共 6.16MB，无 `extra` 分片、无 Google URL |
+| 生产服务器（`next start`）zh / en 首页 | 内置浏览器 | `h1` 计算字体栈分别为 `"Noto Serif SC Variable"…` / `"Newsreader Variable"…`，字体真实加载，排版与评审时一致 |
 | 首页（zh-CN，1440）格式转换 / PDF 工具箱两个 Tab | 内置浏览器截图 | 第二轮改回竖排卡片后已复核：网格填满、无空洞、描述单行 |
 | 第一轮全量矩阵：12 页面 × 六态 × zh / en / th / vi × 1440 / 820 / 390 | 内置浏览器截图 + mock API | 第一轮时通过；**第二轮改动后大部分未重新截图**（见 §3） |
 
@@ -54,7 +56,8 @@
 
 ### 4.3 技术风险
 
-- **构建依赖 Google Fonts 网络**：`next/font/google` 在构建期拉取字体，本机已出现 `ECONNRESET` 重试；CI 或无外网环境构建可能失败。备选方案：改为自托管 woff2 + `next/font/local`。
+- **字体不再预载**：`next/font` 原本会预载 Inter / Newsreader 的拉丁分片，Fontsource 不会，字体请求要等 CSS 解析后才发出。回退度量保证了不跳动，但交换时刻晚约一个往返。可用 `ReactDOM.preload` 补回。
+- **英文页也在下载中文分片**：服务端默认渲染中文，客户端再切到英文，中文首屏已触发思源宋体分片的请求（实测英文首页加载了 7 片）。要按请求语言做 SSR，或在首帧前切换语言，才能省掉。
 - **中文衬线首屏**：Noto Serif SC `preload: false` + `display: "swap"`，慢网下标题可能先闪一下系统宋体。
 - **纸纹层**：`.paper-grain` 用 feTurbulence 数据 URI 的固定全屏层，低端设备未做性能 profiling。
 - **无障碍**：补了 aria 标签与 `:focus-visible`，但未做读屏实测、未跑 axe。
@@ -75,6 +78,7 @@ cd web
 npx next dev -H 127.0.0.1 -p 3000      # 开发预览
 npx tsc --noEmit && npx vitest run     # 提交前必过
 npx next build                          # 生产构建：必须先停掉 dev server，否则 dev 会 500
+npm run fonts:gen                       # 升级 @fontsource-variable/* 后重新生成 src/fonts/*.css
 ```
 
 - **截图存档**：`.scratch/visual-review/`（已 gitignore，仅本机；25 张全屏 + 13 张 2x 裁切，未按轮次整理）。

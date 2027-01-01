@@ -2,6 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 回退度量：真实字体加载前，先用调校过的系统字体占位，行高与加载后一致，标题不会跳动。
+   数值与 next/font 为同一组字体生成的完全相同（ascent / descent / line-gap / size-adjust）。 */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+  size-adjust: 107.12%;
+}
+
+@font-face {
+  font-family: "Newsreader Fallback";
+  src: local("Times New Roman");
+  ascent-override: 69.68%;
+  descent-override: 25.12%;
+  line-gap-override: 0%;
+  size-adjust: 105.48%;
+}
+
+@font-face {
+  font-family: "Anuphan Fallback";
+  src: local("Arial");
+  ascent-override: 101.32%;
+  descent-override: 27.18%;
+  line-gap-override: 0%;
+  size-adjust: 101.17%;
+}
+
+@font-face {
+  font-family: "Noto Serif Thai Fallback";
+  src: local("Times New Roman");
+  ascent-override: 89.86%;
+  descent-override: 45.10%;
+  line-gap-override: 0%;
+  size-adjust: 118.40%;
+}
+
+@font-face {
+  font-family: "Noto Serif SC Fallback";
+  src: local("Times New Roman");
+  ascent-override: 95.04%;
+  descent-override: 23.62%;
+  line-gap-override: 0%;
+  size-adjust: 121.11%;
+}
+
 @layer base {
   :root {
     /* 纸面：由浅到深的三层暖灰纸色 */
@@ -55,13 +102,13 @@
     /* 滑杆已填充比例，由组件按当前值写入 */
     --pct: 0%;
 
-    /* 字体栈。--font-inter / --font-newsreader / --font-anuphan 由 next/font
-       在 <html> 上以内联样式注入；这里的声明是它们未加载时的兜底。 */
-    --font-inter: Inter;
-    --font-newsreader: "Newsreader";
-    --font-anuphan: Anuphan;
-    --font-thai-serif: "Noto Serif Thai";
-    --font-noto-serif-sc: "Noto Serif SC";
+    /* 字体栈。字族名来自 Fontsource 变量字体包（在 layout.tsx 引入）；
+       "* Fallback" 是文件顶部按真实字体度量调校过的系统字体占位。 */
+    --font-inter: "Inter Variable", "Inter Fallback";
+    --font-newsreader: "Newsreader Variable", "Newsreader Fallback";
+    --font-anuphan: "Anuphan Variable", "Anuphan Fallback";
+    --font-thai-serif: "Noto Serif Thai Variable", "Noto Serif Thai Fallback";
+    --font-noto-serif-sc: "Noto Serif SC Variable", "Noto Serif SC Fallback";
 
     --cjk-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
     --font-serif-zh: var(--font-noto-serif-sc), "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", serif;
