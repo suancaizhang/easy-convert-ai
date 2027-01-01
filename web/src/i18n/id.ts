@@ -7,7 +7,7 @@ const id: TranslationKeys = {
   "nav.logout": "Keluar",
   "nav.login": "Masuk",
   "nav.register": "Daftar",
-  "nav.backHome": "← Kembali ke beranda",
+  "nav.backHome": "Kembali ke beranda",
 
   // home
   "home.hero": "Konversi Dokumen Berbasis AI",
@@ -80,13 +80,13 @@ const id: TranslationKeys = {
   "convert.guestSuffix": " untuk lebih banyak.",
 
   // task type labels
-  "taskType.pdfToWord": "PDF ke Word",
-  "taskType.pdfToImage": "PDF ke Gambar",
-  "taskType.wordToPdf": "Word ke PDF",
-  "taskType.excelToPdf": "Excel ke PDF",
-  "taskType.pptToPdf": "PPT ke PDF",
-  "taskType.imagesToPdf": "Gambar ke PDF",
-  "taskType.ocrToWord": "Gambar ke teks (OCR) → Word",
+  "taskType.pdfToWord": "PDF → Word",
+  "taskType.pdfToImage": "PDF → Gambar",
+  "taskType.wordToPdf": "Word → PDF",
+  "taskType.excelToPdf": "Excel → PDF",
+  "taskType.pptToPdf": "PPT → PDF",
+  "taskType.imagesToPdf": "Gambar → PDF",
+  "taskType.ocrToWord": "Gambar ke teks",
 
   // task status labels
   "taskStatus.success": "Selesai",
@@ -97,7 +97,7 @@ const id: TranslationKeys = {
   // merge-images
   "merge.title": "Gabung Gambar ke PDF",
   "merge.subtitle": "Hingga 20 gambar PNG/JPG/WebP. Seret untuk mengurutkan.",
-  "merge.dropzone": "Klik atau seret gambar ke sini",
+  "merge.dropzone": "Seret file ke sini, atau klik untuk memilih",
   "merge.dropzoneHint": "PNG, JPG, WebP — maks 20 MB per gambar",
   "merge.startMerge": "Mulai gabung ({count} gambar)",
   "merge.merging": "Menggabung, harap tunggu...",
@@ -209,7 +209,7 @@ const id: TranslationKeys = {
   // images-to-pdf
   "imagesToPdf.title": "Gabung Gambar ke PDF",
   "imagesToPdf.subtitle": "Pilih 2-20 gambar, seret untuk mengurutkan, lalu gabung menjadi PDF",
-  "imagesToPdf.dropzone": "Klik atau seret gambar ke sini",
+  "imagesToPdf.dropzone": "Seret file ke sini, atau klik untuk memilih",
   "imagesToPdf.dropzoneHint": "PNG, JPG, WebP, maks 20MB per gambar, hingga 20 gambar",
   "imagesToPdf.selected": "{count} dipilih (seret untuk mengurutkan)",
   "imagesToPdf.startMerge": "Mulai Gabung ({count} gambar)",
@@ -226,7 +226,7 @@ const id: TranslationKeys = {
 
   // PDF tools and shared task feedback
   "pdf.onlyPdf": "Hanya file PDF yang didukung",
-  "pdf.dropzone": "Klik atau seret PDF ke sini",
+  "pdf.dropzone": "Seret file ke sini, atau klik untuk memilih",
   "pdf.maxSize": "Maksimum 20 MB",
   "pdf.compress.subtitle": "Kurangi ukuran file PDF",
   "pdf.compress.busy": "Mengompres...",
@@ -280,6 +280,7 @@ const id: TranslationKeys = {
   "pdf.merge.hint": "PDF, PNG, JPG, WebP — maks. 20 MB per file, hingga {max} file",
   "pdf.merge.selected": "{count} file dipilih (gunakan panah untuk mengurutkan)",
   "pdf.merge.moveUp": "Pindahkan ke atas",
+  "pdf.merge.moveDown": "Turun",
   "api.timeout": "Permintaan habis waktu. Coba lagi.",
   "tool.cancelFailed": "Pembatalan gagal. Coba lagi.",
   "history.loadFailed": "Gagal memuat riwayat. Coba lagi.",
@@ -307,6 +308,19 @@ const id: TranslationKeys = {
   "cancel.button": "Batal",
   "cancel.cancelled": "Tugas dibatalkan",
   "cancel.cannotCancel": "Tugas sedang diproses, tidak dapat dibatalkan",
+
+  // footer, hero eyebrow, inline delete confirm
+  "home.eyebrow": "Berjalan di browser. Tanpa instalasi.",
+  "footer.tagline": "Konversi dan rapikan dokumen langsung di browser.",
+  "footer.tools": "Alat",
+  "footer.account": "Akun",
+  "footer.rights": "© {year} Easy Convert AI",
+  "history.deleteTitle": "Hapus catatan ini? Tindakan ini tidak dapat dibatalkan.",
+  "history.count": "{count} catatan",
+  "home.toolsLabel": "Kelompok alat",
+  "tool.errorTitle": "Operasi gagal",
+  "common.language": "Bahasa",
+  "history.pagination": "Penomboran halaman",
 };
 
 export default id;

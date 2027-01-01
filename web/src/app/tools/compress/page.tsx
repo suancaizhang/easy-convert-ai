@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone, FileChip } from "@/components/ui/Dropzone";
+import { Field, SegmentedChoice } from "@/components/ui/Form";
+import { Button } from "@/components/ui/Button";
 
 const MAX_SIZE = 20 * 1024 * 1024;
 const QUALITY_OPTIONS = [
@@ -18,7 +21,6 @@ export default function CompressPage() {
   const [file, setFile] = useState<File | null>(null);
   const [quality, setQuality] = useState("medium");
   const [localError, setLocalError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createTask = useCallback(async (documentIds: string[]) => {
     const task = await api.post<{ id: string }>("/api/tasks/create", {
@@ -31,7 +33,9 @@ export default function CompressPage() {
 
   const tool = useToolPage({ createTask });
 
-  const handleFileSelect = (f: File) => {
+  const handleFiles = (picked: File[]) => {
+    const f = picked[0];
+    if (!f) return;
     if (!f.name.toLowerCase().endsWith(".pdf")) {
       setLocalError(t("pdf.onlyPdf"));
       return;
@@ -44,12 +48,6 @@ export default function CompressPage() {
     setLocalError("");
   };
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) handleFileSelect(f);
-  }, [t]);
-
   const handleStart = async () => {
     if (!file) return;
     setLocalError("");
@@ -61,13 +59,13 @@ export default function CompressPage() {
     setFile(null);
     setQuality("medium");
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   return (
     <ToolPageLayout
       title={t("taskType.pdfCompress")}
       subtitle={t("pdf.compress.subtitle")}
+      glyph="pdf_compress"
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
@@ -89,63 +87,31 @@ export default function CompressPage() {
       onClosePreview={tool.closePreview}
       onReset={handleReset}
     >
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
+      <Dropzone
+        onFiles={handleFiles}
+        accept=".pdf"
+        label={t("pdf.dropzone")}
+        hint={t("pdf.maxSize")}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept=".pdf"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelect(f);
-          }}
-        />
-        {file ? (
-          <div>
-            <p className="font-medium">{file.name}</p>
-            <p className="text-sm text-tertiary mt-1">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-tertiary">{t("pdf.dropzone")}</p>
-            <p className="text-xs text-muted mt-2">{t("pdf.maxSize")}</p>
-          </div>
+        {file && (
+          <FileChip file={file} onRemove={() => setFile(null)} removeLabel={t("convert.removeFile")} />
         )}
-      </div>
+      </Dropzone>
 
       {file && (
-        <div>
-          <label className="block text-sm font-medium mb-2">{t("pdf.compress.quality")}</label>
-          <div className="grid grid-cols-3 gap-2">
-            {QUALITY_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => setQuality(opt.value)}
-                className={`px-3 py-2 rounded-md text-sm border ${
-                  quality === opt.value
-                    ? "border-brand bg-brand-surface text-brand"
-                    : "border-border hover:border-brand-light"
-                }`}
-              >
-                {t(opt.label)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <Field label={t("pdf.compress.quality")}>
+          <SegmentedChoice
+            label={t("pdf.compress.quality")}
+            options={QUALITY_OPTIONS.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+            value={quality}
+            onChange={setQuality}
+          />
+        </Field>
       )}
 
-      <button
-        onClick={handleStart}
-        disabled={!file}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui disabled:opacity-50 disabled:cursor-not-allowed"
-      >
+      <Button size="lg" onClick={handleStart} disabled={!file} className="w-full">
         {t("pdf.compress.start")}
-      </button>
+      </Button>
     </ToolPageLayout>
   );
 }

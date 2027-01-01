@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
+import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 // Bundle the matching worker on this origin; cross-origin workers require an
@@ -17,6 +18,21 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 interface PdfPreviewProps {
   /** PDF 文件的 Blob URL 或 ArrayBuffer */
   file: string | ArrayBuffer;
+}
+
+function ToolButton({ onClick, disabled, label, children }: { onClick: () => void; disabled: boolean; label: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="flex h-8 w-8 items-center justify-center rounded-md text-secondary transition-colors hover:bg-well hover:text-primary disabled:opacity-30 disabled:hover:bg-transparent"
+    >
+      {children}
+    </button>
+  );
 }
 
 export function PdfPreview({ file }: PdfPreviewProps) {
@@ -61,7 +77,7 @@ export function PdfPreview({ file }: PdfPreviewProps) {
 
   if (error) {
     return (
-      <div className="flex items-center justify-center py-12 text-red-500 text-sm">
+      <div className="py-12 text-center text-sm text-error-fg">
         {t("preview.loadFailed")}
       </div>
     );
@@ -69,51 +85,32 @@ export function PdfPreview({ file }: PdfPreviewProps) {
 
   return (
     <div className="flex flex-col items-center">
-      {/* 工具栏 */}
-      <div className="flex items-center gap-2 py-2 px-4 border-b w-full justify-center bg-page sticky top-0 z-10">
-        <button
-          onClick={prevPage}
-          disabled={pageNumber <= 1}
-          className="px-2 py-1 text-sm border rounded disabled:opacity-40 hover:bg-gray-100"
-        >
-          ‹
-        </button>
-        <span className="text-sm text-secondary min-w-[80px] text-center">
+      {/* 工具栏：固定在预览区顶部 */}
+      <div className="sticky top-0 z-10 flex w-full items-center justify-center gap-1 border-b border-border-soft bg-card/95 px-4 py-2 backdrop-blur">
+        <ToolButton onClick={prevPage} disabled={pageNumber <= 1} label={t("history.prevPage")}>
+          <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+        </ToolButton>
+        <span className="tabular min-w-[84px] text-center text-[13px] text-secondary">
           {t("preview.page", { current: pageNumber, total: numPages })}
         </span>
-        <button
-          onClick={nextPage}
-          disabled={pageNumber >= numPages}
-          className="px-2 py-1 text-sm border rounded disabled:opacity-40 hover:bg-gray-100"
-        >
-          ›
-        </button>
-        <span className="mx-2 text-gray-300">|</span>
-        <button
-          onClick={zoomOut}
-          disabled={scale <= 0.5}
-          className="px-2 py-1 text-sm border rounded disabled:opacity-40 hover:bg-gray-100"
-          title={t("preview.zoomOut")}
-        >
-          −
-        </button>
-        <span className="text-sm text-tertiary min-w-[40px] text-center">
+        <ToolButton onClick={nextPage} disabled={pageNumber >= numPages} label={t("history.nextPage")}>
+          <ChevronRight className="h-4 w-4" strokeWidth={2} />
+        </ToolButton>
+        <span className="mx-2 h-5 w-px bg-border" aria-hidden="true" />
+        <ToolButton onClick={zoomOut} disabled={scale <= 0.5} label={t("preview.zoomOut")}>
+          <Minus className="h-4 w-4" strokeWidth={2} />
+        </ToolButton>
+        <span className="tabular min-w-[48px] text-center text-[13px] text-secondary">
           {Math.round(scale * 100)}%
         </span>
-        <button
-          onClick={zoomIn}
-          disabled={scale >= 2.5}
-          className="px-2 py-1 text-sm border rounded disabled:opacity-40 hover:bg-gray-100"
-          title={t("preview.zoomIn")}
-        >
-          +
-        </button>
+        <ToolButton onClick={zoomIn} disabled={scale >= 2.5} label={t("preview.zoomIn")}>
+          <Plus className="h-4 w-4" strokeWidth={2} />
+        </ToolButton>
       </div>
-
       {/* PDF 渲染区域 */}
-      <div ref={containerRef} className="overflow-auto w-full flex justify-center p-4">
+      <div ref={containerRef} className="flex w-full justify-center overflow-auto p-4">
         {loading && (
-          <div className="py-12 text-muted text-sm">{t("preview.loading")}</div>
+          <div className="py-12 text-sm text-muted">{t("preview.loading")}</div>
         )}
         <Document
           file={file}

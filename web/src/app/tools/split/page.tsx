@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone, FileChip } from "@/components/ui/Dropzone";
+import { Field, TextInput } from "@/components/ui/Form";
+import { Button } from "@/components/ui/Button";
 
 const MAX_SIZE = 20 * 1024 * 1024;
 
@@ -13,7 +16,6 @@ export default function SplitPage() {
   const [file, setFile] = useState<File | null>(null);
   const [pages, setPages] = useState("");
   const [localError, setLocalError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createTask = useCallback(async (documentIds: string[]) => {
     const task = await api.post<{ id: string }>("/api/tasks/create", {
@@ -26,7 +28,9 @@ export default function SplitPage() {
 
   const tool = useToolPage({ createTask });
 
-  const handleFileSelect = (f: File) => {
+  const handleFiles = (picked: File[]) => {
+    const f = picked[0];
+    if (!f) return;
     if (!f.name.toLowerCase().endsWith(".pdf")) {
       setLocalError(t("pdf.onlyPdf"));
       return;
@@ -38,12 +42,6 @@ export default function SplitPage() {
     setFile(f);
     setLocalError("");
   };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) handleFileSelect(f);
-  }, [t]);
 
   const handleStart = async () => {
     if (!file) return;
@@ -60,13 +58,13 @@ export default function SplitPage() {
     setFile(null);
     setPages("");
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   return (
     <ToolPageLayout
       title={t("taskType.pdfSplit")}
       subtitle={t("pdf.split.subtitle")}
+      glyph="pdf_split"
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
@@ -88,56 +86,34 @@ export default function SplitPage() {
       onClosePreview={tool.closePreview}
       onReset={handleReset}
     >
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
+      <Dropzone
+        onFiles={handleFiles}
+        accept=".pdf"
+        label={t("pdf.dropzone")}
+        hint={t("pdf.maxSize")}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept=".pdf"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelect(f);
-          }}
-        />
-        {file ? (
-          <div>
-            <p className="font-medium">{file.name}</p>
-            <p className="text-sm text-tertiary mt-1">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-tertiary">{t("pdf.dropzone")}</p>
-            <p className="text-xs text-muted mt-2">{t("pdf.maxSize")}</p>
-          </div>
+        {file && (
+          <FileChip file={file} onRemove={() => setFile(null)} removeLabel={t("convert.removeFile")} />
         )}
-      </div>
+      </Dropzone>
 
       {file && (
-        <div>
-          <label className="block text-sm font-medium mb-2">{t("pdf.split.pages")}</label>
-          <input
-            type="text"
+        <Field label={t("pdf.split.pages")} htmlFor="split-pages" hint={t("pdf.split.hint")}>
+          <TextInput
+            id="split-pages"
             value={pages}
             onChange={(e) => setPages(e.target.value)}
             placeholder={t("pdf.split.placeholder")}
-            className="w-full border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="tabular"
+            autoComplete="off"
+            spellCheck={false}
           />
-          <p className="text-xs text-muted mt-1">{t("pdf.split.hint")}</p>
-        </div>
+        </Field>
       )}
 
-      <button
-        onClick={handleStart}
-        disabled={!file || !pages.trim()}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui disabled:opacity-50 disabled:cursor-not-allowed"
-      >
+      <Button size="lg" onClick={handleStart} disabled={!file || !pages.trim()} className="w-full">
         {t("pdf.split.start")}
-      </button>
+      </Button>
     </ToolPageLayout>
   );
 }

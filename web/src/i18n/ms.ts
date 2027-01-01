@@ -7,7 +7,7 @@ const ms: TranslationKeys = {
   "nav.logout": "Log keluar",
   "nav.login": "Log masuk",
   "nav.register": "Daftar",
-  "nav.backHome": "← Kembali ke laman utama",
+  "nav.backHome": "Kembali ke laman utama",
 
   // home
   "home.hero": "Penukaran Dokumen Berkuasa AI",
@@ -80,13 +80,13 @@ const ms: TranslationKeys = {
   "convert.guestSuffix": " untuk lebih banyak.",
 
   // task type labels
-  "taskType.pdfToWord": "PDF ke Word",
-  "taskType.pdfToImage": "PDF ke Imej",
-  "taskType.wordToPdf": "Word ke PDF",
-  "taskType.excelToPdf": "Excel ke PDF",
-  "taskType.pptToPdf": "PPT ke PDF",
-  "taskType.imagesToPdf": "Imej ke PDF",
-  "taskType.ocrToWord": "Imej ke teks (OCR) → Word",
+  "taskType.pdfToWord": "PDF → Word",
+  "taskType.pdfToImage": "PDF → Imej",
+  "taskType.wordToPdf": "Word → PDF",
+  "taskType.excelToPdf": "Excel → PDF",
+  "taskType.pptToPdf": "PPT → PDF",
+  "taskType.imagesToPdf": "Imej → PDF",
+  "taskType.ocrToWord": "Imej ke teks",
 
   // task status labels
   "taskStatus.success": "Selesai",
@@ -97,7 +97,7 @@ const ms: TranslationKeys = {
   // merge-images
   "merge.title": "Gabung Imej ke PDF",
   "merge.subtitle": "Sehingga 20 imej PNG/JPG/WebP. Seret untuk menyusun.",
-  "merge.dropzone": "Klik atau seret imej ke sini",
+  "merge.dropzone": "Seret fail ke sini, atau klik untuk memilih",
   "merge.dropzoneHint": "PNG, JPG, WebP — maks 20 MB setiap satu",
   "merge.startMerge": "Mula gabung ({count} imej)",
   "merge.merging": "Sedang menggabung, sila tunggu...",
@@ -176,7 +176,7 @@ const ms: TranslationKeys = {
   // ocr page
   "ocr.title": "OCR Imej / PDF",
   "ocr.subtitle": "Menyokong imej dan PDF. Output sebagai Word, teks biasa atau PDF boleh cari.",
-  "ocr.dropzone": "Seret fail ke sini, atau klik untuk pilih",
+  "ocr.dropzone": "Seret fail ke sini, atau klik untuk memilih",
   "ocr.dropzoneHint": "PDF, PNG, JPG, WebP (maks 20 MB)",
   "ocr.outputFormat": "Format output",
   "ocr.formatDocx": "Dokumen Word (.docx)",
@@ -209,7 +209,7 @@ const ms: TranslationKeys = {
   // images-to-pdf
   "imagesToPdf.title": "Gabung Imej ke PDF",
   "imagesToPdf.subtitle": "Pilih 2-20 imej, seret untuk susun, kemudian gabung menjadi PDF",
-  "imagesToPdf.dropzone": "Klik atau seret imej ke sini",
+  "imagesToPdf.dropzone": "Seret fail ke sini, atau klik untuk memilih",
   "imagesToPdf.dropzoneHint": "PNG, JPG, WebP, maks 20MB setiap satu, sehingga 20 imej",
   "imagesToPdf.selected": "{count} dipilih (seret untuk susun)",
   "imagesToPdf.startMerge": "Mula Gabung ({count} imej)",
@@ -226,7 +226,7 @@ const ms: TranslationKeys = {
 
   // PDF tools and shared task feedback
   "pdf.onlyPdf": "Hanya fail PDF disokong",
-  "pdf.dropzone": "Klik atau seret PDF ke sini",
+  "pdf.dropzone": "Seret fail ke sini, atau klik untuk memilih",
   "pdf.maxSize": "Maksimum 20 MB",
   "pdf.compress.subtitle": "Kurangkan saiz fail PDF",
   "pdf.compress.busy": "Memampatkan...",
@@ -280,6 +280,7 @@ const ms: TranslationKeys = {
   "pdf.merge.hint": "PDF, PNG, JPG, WebP — maks. 20 MB setiap fail, sehingga {max} fail",
   "pdf.merge.selected": "{count} fail dipilih (guna anak panah untuk menyusun)",
   "pdf.merge.moveUp": "Alih ke atas",
+  "pdf.merge.moveDown": "Turun ke bawah",
   "api.timeout": "Permintaan tamat masa. Sila cuba lagi.",
   "tool.cancelFailed": "Pembatalan gagal. Sila cuba lagi.",
   "history.loadFailed": "Gagal memuatkan sejarah. Sila cuba lagi.",
@@ -307,6 +308,19 @@ const ms: TranslationKeys = {
   "cancel.button": "Batal",
   "cancel.cancelled": "Tugas dibatalkan",
   "cancel.cannotCancel": "Tugas sedang diproses, tidak boleh dibatalkan",
+
+  // footer, hero eyebrow, inline delete confirm
+  "home.eyebrow": "Berjalan dalam pelayar. Tiada pemasangan.",
+  "footer.tagline": "Tukar dan susun dokumen terus dalam pelayar.",
+  "footer.tools": "Alat",
+  "footer.account": "Akaun",
+  "footer.rights": "© {year} Easy Convert AI",
+  "history.deleteTitle": "Padam rekod ini? Tindakan ini tidak boleh diundurkan.",
+  "history.count": "{count} rekod",
+  "home.toolsLabel": "Kumpulan alat",
+  "tool.errorTitle": "Operasi tidak selesai",
+  "common.language": "Bahasa",
+  "history.pagination": "Penomboran halaman",
 };
 
 export default ms;

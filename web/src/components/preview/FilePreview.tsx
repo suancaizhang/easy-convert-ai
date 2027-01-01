@@ -65,7 +65,7 @@ function ArtifactPreview({ taskId }: { taskId: string }) {
   if (loading) return <div className="text-center py-12 text-muted text-sm">{t("preview.loading")}</div>;
   if (format === "pdf" && pdfFile) return <PdfPreview file={pdfFile} />;
   if (format === "docx") return <DocxPreview taskId={taskId} />;
-  if (format === "txt") return <pre className="p-4 whitespace-pre-wrap break-words text-sm">{text}</pre>;
+  if (format === "txt") return <pre className="whitespace-pre-wrap break-words p-5 font-ui text-sm leading-relaxed text-primary md:p-6">{text}</pre>;
   return <ImagePreview taskId={taskId} />;
 }
 

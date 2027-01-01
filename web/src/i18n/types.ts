@@ -278,6 +278,7 @@ export interface TranslationKeys {
   "pdf.merge.hint": string;
   "pdf.merge.selected": string;
   "pdf.merge.moveUp": string;
+  "pdf.merge.moveDown": string;
   "api.timeout": string;
   "tool.cancelFailed": string;
   "history.loadFailed": string;
@@ -305,4 +306,16 @@ export interface TranslationKeys {
   "cancel.button": string;
   "cancel.cancelled": string;
   "cancel.cannotCancel": string;
+
+  "home.eyebrow": string;
+  "footer.tagline": string;
+  "footer.tools": string;
+  "footer.account": string;
+  "footer.rights": string;
+  "history.deleteTitle": string;
+  "history.count": string;
+  "home.toolsLabel": string;
+  "tool.errorTitle": string;
+  "common.language": string;
+  "history.pagination": string;
 }

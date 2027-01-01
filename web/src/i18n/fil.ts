@@ -7,7 +7,7 @@ const fil: TranslationKeys = {
   "nav.logout": "Mag-logout",
   "nav.login": "Mag-login",
   "nav.register": "Mag-sign up",
-  "nav.backHome": "← Bumalik sa home",
+  "nav.backHome": "Bumalik sa home",
 
   // home
   "home.hero": "AI-Powered na Conversion ng Dokumento",
@@ -80,13 +80,13 @@ const fil: TranslationKeys = {
   "convert.guestSuffix": " para sa higit pa.",
 
   // task type labels
-  "taskType.pdfToWord": "PDF sa Word",
-  "taskType.pdfToImage": "PDF sa Larawan",
-  "taskType.wordToPdf": "Word sa PDF",
-  "taskType.excelToPdf": "Excel sa PDF",
-  "taskType.pptToPdf": "PPT sa PDF",
-  "taskType.imagesToPdf": "Mga Larawan sa PDF",
-  "taskType.ocrToWord": "Larawan sa text (OCR) → Word",
+  "taskType.pdfToWord": "PDF → Word",
+  "taskType.pdfToImage": "PDF → Larawan",
+  "taskType.wordToPdf": "Word → PDF",
+  "taskType.excelToPdf": "Excel → PDF",
+  "taskType.pptToPdf": "PPT → PDF",
+  "taskType.imagesToPdf": "Mga Larawan → PDF",
+  "taskType.ocrToWord": "Larawan sa text",
 
   // task status labels
   "taskStatus.success": "Tapos na",
@@ -97,7 +97,7 @@ const fil: TranslationKeys = {
   // merge-images
   "merge.title": "Pagsamahin ang mga Larawan sa PDF",
   "merge.subtitle": "Hanggang 20 PNG/JPG/WebP na larawan. I-drag para ayusin.",
-  "merge.dropzone": "Mag-click o mag-drop ng mga larawan dito",
+  "merge.dropzone": "I-drop ang file dito, o mag-click para pumili",
   "merge.dropzoneHint": "PNG, JPG, WebP — max 20 MB bawat isa",
   "merge.startMerge": "Simulang pagsamahin ({count} larawan)",
   "merge.merging": "Pinagsasama, maghintay...",
@@ -176,7 +176,7 @@ const fil: TranslationKeys = {
   // ocr page
   "ocr.title": "OCR ng Larawan / PDF",
   "ocr.subtitle": "Sinusuportahan ang mga larawan at PDF. I-export bilang Word, plain text, o searchable PDF.",
-  "ocr.dropzone": "I-drag ang file dito, o i-click para pumili",
+  "ocr.dropzone": "I-drop ang file dito, o mag-click para pumili",
   "ocr.dropzoneHint": "PDF, PNG, JPG, WebP (max 20 MB)",
   "ocr.outputFormat": "Format ng output",
   "ocr.formatDocx": "Word document (.docx)",
@@ -209,7 +209,7 @@ const fil: TranslationKeys = {
   // images-to-pdf
   "imagesToPdf.title": "Pagsamahin ang mga Larawan sa PDF",
   "imagesToPdf.subtitle": "Pumili ng 2-20 larawan, i-drag para ayusin, pagkatapos pagsamahin sa isang PDF",
-  "imagesToPdf.dropzone": "I-click o i-drag ang mga larawan dito",
+  "imagesToPdf.dropzone": "I-drop ang file dito, o mag-click para pumili",
   "imagesToPdf.dropzoneHint": "PNG, JPG, WebP, max 20MB bawat isa, hanggang 20 larawan",
   "imagesToPdf.selected": "{count} napili (i-drag para ayusin)",
   "imagesToPdf.startMerge": "Simulan ang Pagsama ({count} larawan)",
@@ -226,7 +226,7 @@ const fil: TranslationKeys = {
 
   // PDF tools and shared task feedback
   "pdf.onlyPdf": "Mga PDF file lang ang suportado",
-  "pdf.dropzone": "I-click o i-drop ang PDF dito",
+  "pdf.dropzone": "I-drop ang file dito, o mag-click para pumili",
   "pdf.maxSize": "Hanggang 20 MB",
   "pdf.compress.subtitle": "Paliitin ang PDF file",
   "pdf.compress.busy": "Kino-compress...",
@@ -280,6 +280,7 @@ const fil: TranslationKeys = {
   "pdf.merge.hint": "PDF, PNG, JPG, WebP — hanggang 20 MB bawat isa, hanggang {max} file",
   "pdf.merge.selected": "{count} file ang napili (gamitin ang mga arrow para ayusin)",
   "pdf.merge.moveUp": "Ilipat pataas",
+  "pdf.merge.moveDown": "Ibaba",
   "api.timeout": "Nag-time out ang request. Subukan muli.",
   "tool.cancelFailed": "Hindi nakansela. Subukan muli.",
   "history.loadFailed": "Hindi ma-load ang history. Subukan muli.",
@@ -307,6 +308,19 @@ const fil: TranslationKeys = {
   "cancel.button": "Kanselahin",
   "cancel.cancelled": "Nakansela ang gawain",
   "cancel.cannotCancel": "Pinoproseso na ang gawain, hindi na maaaring kanselahin",
+
+  // footer, hero eyebrow, inline delete confirm
+  "home.eyebrow": "Tumatakbo sa browser. Walang i-install.",
+  "footer.tagline": "I-convert at ayusin ang mga dokumento sa browser.",
+  "footer.tools": "Mga Tool",
+  "footer.account": "Account",
+  "footer.rights": "© {year} Easy Convert AI",
+  "history.deleteTitle": "Burahin ang record na ito? Hindi na ito maaaring balikan.",
+  "history.count": "{count} na record",
+  "home.toolsLabel": "Mga pangkat ng tool",
+  "tool.errorTitle": "Hindi naging matagumpay",
+  "common.language": "Wika",
+  "history.pagination": "Pagination",
 };
 
 export default fil;

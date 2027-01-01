@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useCallback, useRef, Suspense } from "react";
+import { useState, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Check, Info, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone, FileChip } from "@/components/ui/Dropzone";
+import { SegmentedChoice } from "@/components/ui/Form";
+import { Button } from "@/components/ui/Button";
+import type { GlyphKind } from "@/components/ui/ToolGlyph";
 import type { TranslationKeys } from "@/i18n/types";
 
 const ALLOWED_TYPES = [
@@ -63,6 +68,16 @@ const TASK_TO_ACCEPT_EXT: Record<string, string[]> = {
   ocr_to_word: ["png", "jpg", "jpeg", "webp"],
 };
 
+const TASK_GLYPH: Record<string, GlyphKind> = {
+  pdf_to_word: "pdf_to_word",
+  pdf_to_image: "pdf_to_image",
+  word_to_pdf: "word_to_pdf",
+  excel_to_pdf: "excel_to_pdf",
+  ppt_to_pdf: "ppt_to_pdf",
+  images_to_pdf: "images_to_pdf",
+  ocr_to_word: "ocr_to_word",
+};
+
 const PREVIEWABLE_TYPES: Record<string, boolean> = {
   pdf_to_word: true,
   pdf_to_image: true,
@@ -93,6 +108,18 @@ const TASK_LABEL_KEYS: Record<string, keyof TranslationKeys> = {
   ocr_to_word: "taskType.ocrToWord",
 };
 
+function extOf(f: File): string {
+  const name = f.name.toLowerCase();
+  if (name.endsWith(".pdf")) return "pdf";
+  if (name.endsWith(".docx")) return "docx";
+  if (name.endsWith(".xlsx")) return "xlsx";
+  if (name.endsWith(".pptx")) return "pptx";
+  if (name.endsWith(".png")) return "png";
+  if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "jpg";
+  if (name.endsWith(".webp")) return "webp";
+  return "";
+}
+
 export default function ConvertPage() {
   return (
     <Suspense>
@@ -119,7 +146,8 @@ function ConvertPageInner() {
   const [taskType, setTaskType] = useState(presetTaskType || "");
   const [localError, setLocalError] = useState("");
   const [documentId, setDocumentId] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const createTask = useCallback(async (documentIds: string[]) => {
     setDocumentId(documentIds[0]);
@@ -132,20 +160,10 @@ function ConvertPageInner() {
 
   const tool = useToolPage({ createTask });
 
-  const getFileExt = (f: File): string => {
-    const name = f.name.toLowerCase();
-    if (name.endsWith(".pdf")) return "pdf";
-    if (name.endsWith(".docx")) return "docx";
-    if (name.endsWith(".xlsx")) return "xlsx";
-    if (name.endsWith(".pptx")) return "pptx";
-    if (name.endsWith(".png")) return "png";
-    if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "jpg";
-    if (name.endsWith(".webp")) return "webp";
-    return "";
-  };
-
-  const handleFileSelect = (f: File) => {
-    if (!ALLOWED_TYPES.includes(f.type) && !getFileExt(f)) {
+  const handleFiles = useCallback((picked: File[]) => {
+    const f = picked[0];
+    if (!f) return;
+    if (!ALLOWED_TYPES.includes(f.type) && !extOf(f)) {
       setLocalError(t("convert.unsupportedFormat"));
       return;
     }
@@ -154,12 +172,12 @@ function ConvertPageInner() {
       return;
     }
 
-    const ext = getFileExt(f);
+    const ext = extOf(f);
 
     if (presetTaskType) {
       const allowedExts = TASK_TO_ACCEPT_EXT[presetTaskType] || [];
       if (!allowedExts.includes(ext)) {
-        setLocalError(t("convert.formatMismatch", { formats: allowedExts.map(e => `.${e}`).join("、") }));
+        setLocalError(t("convert.formatMismatch", { formats: allowedExts.map((e) => `.${e}`).join(", ") }));
         return;
       }
     }
@@ -175,12 +193,6 @@ function ConvertPageInner() {
         setTaskType("");
       }
     }
-  };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) handleFileSelect(f);
   }, [presetTaskType, t]);
 
   const handleUploadAndConvert = async () => {
@@ -199,22 +211,20 @@ function ConvertPageInner() {
     setTaskType(presetTaskType || "");
     setLocalError("");
     setDocumentId("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    setConfirmDelete(false);
   };
 
   const handleDelete = async () => {
     if (!documentId) return;
-    if (!confirm(t("convert.deleteConfirm"))) return;
-
+    setDeleting(true);
     try {
       await api.delete(`/api/documents/${documentId}`);
       handleReset();
     } catch (err) {
-      if (err instanceof ApiError) {
-        setLocalError(err.message);
-      } else {
-        setLocalError(t("convert.deleteFailed"));
-      }
+      setLocalError(err instanceof ApiError ? err.message : t("convert.deleteFailed"));
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -224,10 +234,9 @@ function ConvertPageInner() {
       setTaskType("");
     }
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const ext = file ? getFileExt(file) : "";
+  const ext = file ? extOf(file) : "";
   const options = ext ? TASK_TYPE_OPTIONS[ext] || [] : [];
 
   const acceptFilter = presetTaskType
@@ -243,26 +252,42 @@ function ConvertPageInner() {
     ? t(PREVIEW_LABEL_KEYS[taskType])
     : t("convert.previewFile");
 
+  // 删除已上传文件：两步确认，不用浏览器原生 confirm
   const deleteButton = documentId ? (
-    <button
-      onClick={handleDelete}
-      className="w-full border border-error-bg text-error-fg rounded-md py-3 text-sm hover:bg-error-bg"
-    >
-      {t("convert.deleteFile")}
-    </button>
+    confirmDelete ? (
+      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <span className="text-xs text-tertiary">{t("convert.deleteConfirm")}</span>
+        <Button variant="danger" size="sm" onClick={handleDelete} disabled={deleting}>
+          {t("convert.deleteFile")}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
+          {t("cancel.button")}
+        </Button>
+      </div>
+    ) : (
+      <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(true)} className="text-muted">
+        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+        {t("convert.deleteFile")}
+      </Button>
+    )
   ) : null;
 
   const guestFooter = !user ? (
-    <p className="text-center text-sm text-muted">
+    <p className="text-center text-[13px] text-muted">
       {t("convert.guestNote")}
-      <a href="/register" className="text-brand hover:underline">{t("convert.guestRegister")}</a>
+      <a href="/register" className="font-medium text-brand underline decoration-brand/30 underline-offset-2 transition-colors hover:decoration-brand">
+        {t("convert.guestRegister")}
+      </a>
       {t("convert.guestSuffix")}
     </p>
   ) : null;
 
+  const ocrNeedsLogin = !loading && !user && taskType === "ocr_to_word";
+
   return (
     <ToolPageLayout
       title={pageTitle}
+      glyph={presetTaskType ? TASK_GLYPH[presetTaskType] : (taskType ? TASK_GLYPH[taskType] : "pdf_to_word")}
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
@@ -290,98 +315,63 @@ function ConvertPageInner() {
       extraActions={deleteButton}
       footer={guestFooter}
     >
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
+      <Dropzone
+        onFiles={handleFiles}
+        accept={acceptFilter}
+        label={t("convert.dropzone")}
+        hint={
+          presetTaskType
+            ? t("convert.dropzoneHintPreset", { formats: (TASK_TO_ACCEPT_EXT[presetTaskType] || []).map((e) => e.toUpperCase()).join(", ") })
+            : t("convert.dropzoneHint")
+        }
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept={acceptFilter}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFileSelect(f);
-          }}
-        />
-        {file ? (
-          <div className="relative">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleRemoveFile();
-              }}
-              className="absolute -top-2 -right-2 w-6 h-6 bg-page hover:bg-error-bg text-muted hover:text-error-fg rounded-full flex items-center justify-center text-sm"
-              title={t("convert.removeFile")}
-            >
-              ×
-            </button>
-            <p className="font-medium font-content">{file.name}</p>
-            <p className="text-sm text-tertiary mt-1">
-              {(file.size / 1024 / 1024).toFixed(2)} MB
-            </p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-tertiary">{t("convert.dropzone")}</p>
-            <p className="text-xs text-muted mt-2">
-              {presetTaskType
-                ? t("convert.dropzoneHintPreset", { formats: (TASK_TO_ACCEPT_EXT[presetTaskType] || []).map(e => e.toUpperCase()).join("、") })
-                : t("convert.dropzoneHint")}
-            </p>
-          </div>
+        {file && (
+          <FileChip file={file} onRemove={handleRemoveFile} removeLabel={t("convert.removeFile")} />
         )}
-      </div>
+      </Dropzone>
 
       {file && !presetTaskType && options.length > 1 && (
         <div>
-          <label className="block text-sm font-medium mb-2">{t("convert.selectType")}</label>
-          <div className="grid grid-cols-2 gap-2">
-            {options.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => setTaskType(opt.value)}
-                className={`px-3 py-2 rounded-md text-sm border ${
-                  taskType === opt.value
-                    ? "border-brand bg-brand-surface text-brand"
-                    : "border-border hover:border-brand-light"
-                }`}
-              >
-                {t(opt.labelKey)}
-              </button>
-            ))}
-          </div>
+          <p className="mb-2 text-[13px] font-medium text-secondary">{t("convert.selectType")}</p>
+          <SegmentedChoice
+            label={t("convert.selectType")}
+            options={options.map((opt) => ({ value: opt.value, label: t(opt.labelKey) }))}
+            value={taskType}
+            onChange={setTaskType}
+          />
         </div>
       )}
 
       {file && !presetTaskType && options.length === 1 && (
-        <div className="flex items-center gap-2 text-sm text-secondary bg-page rounded-md px-3 py-2">
-          <svg className="w-4 h-4 text-brand flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-          <span>{t("convert.conversionType")}<span className="font-medium text-primary">{t(options[0].labelKey)}</span></span>
+        <div className="flex items-center gap-2.5 rounded-md bg-brand-surface/70 px-3.5 py-2.5 text-sm text-secondary">
+          <Check className="h-4 w-4 shrink-0 text-brand" strokeWidth={2.25} />
+          <span>
+            {t("convert.conversionType")}
+            <span className="font-medium text-primary">{t(options[0].labelKey)}</span>
+          </span>
         </div>
       )}
 
-      {!loading && !user && taskType === "ocr_to_word" && (
-        <p className="text-center text-sm text-amber-600 bg-amber-50 rounded-md px-3 py-2">
-          {t("ocr.loginRequired")}
-          <a href="/login" className="font-medium underline hover:text-amber-800">
-            {t("ocr.loginLink")}
-          </a>
-        </p>
+      {ocrNeedsLogin && (
+        <div className="flex items-start gap-2.5 rounded-md bg-accent-surface px-3.5 py-2.5 text-[13px] text-accent-text">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+          <span>
+            {t("ocr.loginRequired")}
+            <a href="/login" className="font-medium underline underline-offset-2 hover:text-accent">
+              {t("ocr.loginLink")}
+            </a>
+          </span>
+        </div>
       )}
 
-      <button
+      <Button
+        size="lg"
         onClick={handleUploadAndConvert}
         disabled={!file || !taskType || loading}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed font-ui"
+        className="w-full"
       >
         {t("convert.startConvert")}
-      </button>
+      </Button>
     </ToolPageLayout>
   );
 }

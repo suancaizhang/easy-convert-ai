@@ -19,10 +19,14 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useToolPage } from "@/lib/useToolPage";
 import { ToolPageLayout } from "@/components/ToolPageLayout";
+import { Dropzone } from "@/components/ui/Dropzone";
+import { Button } from "@/components/ui/Button";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const MAX_FILES = 20;
 const MAX_SIZE = 20 * 1024 * 1024;
@@ -38,10 +42,12 @@ function SortableImageCard({
   item,
   index,
   onRemove,
+  removeLabel,
 }: {
   item: ImageItem;
   index: number;
   onRemove: (id: string) => void;
+  removeLabel: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.id });
@@ -49,45 +55,48 @@ function SortableImageCard({
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.5 : 1,
+    opacity: isDragging ? 0.6 : 1,
+    zIndex: isDragging ? 30 : undefined,
   };
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className="relative group rounded-lg border border-border bg-card overflow-hidden aspect-square"
+      className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-well shadow-sm"
     >
-      {/* Drag handle - whole card */}
-      <div {...attributes} {...listeners} className="absolute inset-0 cursor-grab active:cursor-grabbing z-10" />
+      {/* 整张卡片都是拖拽把手 */}
+      <div {...attributes} {...listeners} className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing" />
 
-      {/* Thumbnail */}
+      {/* 缩略图 */}
       <img
         src={item.preview}
         alt={item.file.name}
-        className="w-full h-full object-cover"
+        className="h-full w-full object-cover"
         draggable={false}
       />
 
-      {/* Index badge */}
-      <span className="absolute top-1 left-1 bg-black/60 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center z-20">
+      {/* 序号 */}
+      <span className="tabular absolute left-1.5 top-1.5 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand/85 px-1 text-[11px] font-medium text-on-brand">
         {index + 1}
       </span>
 
-      {/* Remove button */}
+      {/* 移除 */}
       <button
         type="button"
+        aria-label={removeLabel}
+        title={removeLabel}
         onClick={(e) => {
           e.stopPropagation();
           onRemove(item.id);
         }}
-        className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-red-600"
+        className="absolute right-1.5 top-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-card/90 text-secondary opacity-0 shadow-sm transition-opacity hover:bg-error-bg hover:text-error-fg focus-visible:opacity-100 group-hover:opacity-100"
       >
-        ×
+        <X className="h-3 w-3" strokeWidth={2.5} />
       </button>
 
-      {/* File name */}
-      <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs px-1.5 py-0.5 truncate z-20">
+      {/* 文件名 */}
+      <div className="absolute inset-x-0 bottom-0 z-20 truncate bg-gradient-to-t from-black/55 to-transparent px-1.5 pb-1 pt-4 text-[11px] text-white">
         {item.file.name}
       </div>
     </div>
@@ -98,7 +107,6 @@ export default function ImagesToPdfPage() {
   const { t } = useI18n();
   const [items, setItems] = useState<ImageItem[]>([]);
   const [localError, setLocalError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrls = useRef(new Set<string>());
 
   const releasePreview = useCallback((url: string) => {
@@ -129,8 +137,7 @@ export default function ImagesToPdfPage() {
 
   const tool = useToolPage({ createTask });
 
-  const addFiles = useCallback((newFiles: FileList | File[]) => {
-    const incoming = Array.from(newFiles);
+  const addFiles = useCallback((incoming: File[]) => {
     const valid: ImageItem[] = [];
 
     for (const f of incoming) {
@@ -140,7 +147,7 @@ export default function ImagesToPdfPage() {
         continue;
       }
       if (f.size > MAX_SIZE) {
-        setLocalError(t("imagesToPdf.fileTooLarge").replace("{name}", f.name));
+        setLocalError(t("imagesToPdf.fileTooLarge", { name: f.name }));
         continue;
       }
       const preview = URL.createObjectURL(f);
@@ -155,21 +162,13 @@ export default function ImagesToPdfPage() {
     setItems((prev) => {
       const combined = [...prev, ...valid];
       if (combined.length > MAX_FILES) {
-        setLocalError(t("imagesToPdf.maxExceeded").replace("{max}", String(MAX_FILES)));
+        setLocalError(t("imagesToPdf.maxExceeded", { max: MAX_FILES }));
         combined.slice(MAX_FILES).forEach((item) => releasePreview(item.preview));
         return combined.slice(0, MAX_FILES);
       }
       return combined;
     });
   }, [t, releasePreview]);
-
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
-    },
-    [addFiles]
-  );
 
   const handleRemove = useCallback((id: string) => {
     setItems((prev) => {
@@ -205,7 +204,6 @@ export default function ImagesToPdfPage() {
     items.forEach((i) => releasePreview(i.preview));
     setItems([]);
     setLocalError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const itemIds = useMemo(() => items.map((i) => i.id), [items]);
@@ -214,10 +212,12 @@ export default function ImagesToPdfPage() {
     <ToolPageLayout
       title={t("imagesToPdf.title")}
       subtitle={t("imagesToPdf.subtitle")}
+      glyph="images_to_pdf"
       stage={tool.stage}
       uploadProgress={tool.uploadProgress}
       conversionProgress={tool.conversionProgress}
       progressDetail={tool.progressDetail}
+      progressLabel={tool.progressDetail ? t("progress.converting_images", { current: tool.progressDetail.current, total: tool.progressDetail.total }) : undefined}
       canCancel={tool.canCancel}
       onCancel={tool.cancel}
       taskStatus={tool.taskStatus}
@@ -237,33 +237,19 @@ export default function ImagesToPdfPage() {
       onClosePreview={tool.closePreview}
       onReset={handleReset}
     >
-      {/* Drop zone */}
-      <div
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-brand-light transition-colors"
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          className="hidden"
-          accept=".png,.jpg,.jpeg,.webp"
-          multiple
-          onChange={(e) => {
-            if (e.target.files) addFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        <p className="text-tertiary">{t("imagesToPdf.dropzone")}</p>
-        <p className="text-xs text-muted mt-2">{t("imagesToPdf.dropzoneHint")}</p>
-      </div>
+      <Dropzone
+        onFiles={addFiles}
+        accept=".png,.jpg,.jpeg,.webp"
+        multiple
+        compact={items.length > 0}
+        label={t("imagesToPdf.dropzone")}
+        hint={t("imagesToPdf.dropzoneHint")}
+      />
 
-      {/* Image grid with dnd */}
       {items.length > 0 && (
         <div className="space-y-3">
-          <p className="text-sm font-medium">
-            {t("imagesToPdf.selected").replace("{count}", String(items.length))}
+          <p className="text-[13px] font-medium text-secondary">
+            {t("imagesToPdf.selected", { count: items.length })}
           </p>
           <DndContext
             sensors={sensors}
@@ -271,13 +257,14 @@ export default function ImagesToPdfPage() {
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={itemIds} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
                 {items.map((item, index) => (
                   <SortableImageCard
                     key={item.id}
                     item={item}
                     index={index}
                     onRemove={handleRemove}
+                    removeLabel={t("convert.removeFile")}
                   />
                 ))}
               </div>
@@ -286,14 +273,9 @@ export default function ImagesToPdfPage() {
         </div>
       )}
 
-      {/* Start button */}
-      <button
-        onClick={handleStart}
-        disabled={items.length < 2}
-        className="w-full bg-brand text-on-brand rounded-md py-3 font-medium hover:bg-brand-hover font-ui disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {t("imagesToPdf.startMerge").replace("{count}", String(items.length))}
-      </button>
+      <Button size="lg" onClick={handleStart} disabled={items.length < 2} className="w-full">
+        {t("imagesToPdf.startMerge", { count: items.length })}
+      </Button>
     </ToolPageLayout>
   );
 }

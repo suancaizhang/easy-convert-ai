@@ -7,7 +7,7 @@ const th: TranslationKeys = {
   "nav.logout": "ออกจากระบบ",
   "nav.login": "เข้าสู่ระบบ",
   "nav.register": "สมัครสมาชิก",
-  "nav.backHome": "← กลับหน้าหลัก",
+  "nav.backHome": "กลับหน้าหลัก",
 
   // home
   "home.hero": "แปลงเอกสารด้วย AI",
@@ -80,13 +80,13 @@ const th: TranslationKeys = {
   "convert.guestSuffix": "เพื่อรับเพิ่ม",
 
   // task type labels
-  "taskType.pdfToWord": "PDF เป็น Word",
-  "taskType.pdfToImage": "PDF เป็นรูปภาพ",
-  "taskType.wordToPdf": "Word เป็น PDF",
-  "taskType.excelToPdf": "Excel เป็น PDF",
-  "taskType.pptToPdf": "PPT เป็น PDF",
-  "taskType.imagesToPdf": "รูปภาพเป็น PDF",
-  "taskType.ocrToWord": "รูปเป็นข้อความ (OCR) → Word",
+  "taskType.pdfToWord": "PDF → Word",
+  "taskType.pdfToImage": "PDF → รูปภาพ",
+  "taskType.wordToPdf": "Word → PDF",
+  "taskType.excelToPdf": "Excel → PDF",
+  "taskType.pptToPdf": "PPT → PDF",
+  "taskType.imagesToPdf": "รูปภาพ → PDF",
+  "taskType.ocrToWord": "รูปเป็นข้อความ",
 
   // task status labels
   "taskStatus.success": "เสร็จสิ้น",
@@ -97,7 +97,7 @@ const th: TranslationKeys = {
   // merge-images
   "merge.title": "รวมรูปเป็น PDF",
   "merge.subtitle": "สูงสุด 20 รูป PNG/JPG/WebP ลากเพื่อจัดลำดับ",
-  "merge.dropzone": "คลิกหรือลากรูปมาที่นี่",
+  "merge.dropzone": "ลากไฟล์มาที่นี่ หรือคลิกเพื่อเลือก",
   "merge.dropzoneHint": "PNG, JPG, WebP — สูงสุด 20 MB ต่อรูป",
   "merge.startMerge": "เริ่มรวม ({count} รูป)",
   "merge.merging": "กำลังรวม กรุณารอ...",
@@ -176,7 +176,7 @@ const th: TranslationKeys = {
   // ocr page
   "ocr.title": "OCR รูปภาพ / PDF",
   "ocr.subtitle": "รองรับรูปภาพและ PDF ส่งออกเป็น Word ข้อความธรรมดา หรือ PDF ที่ค้นหาได้",
-  "ocr.dropzone": "วางไฟล์ที่นี่ หรือคลิกเพื่อเลือก",
+  "ocr.dropzone": "ลากไฟล์มาที่นี่ หรือคลิกเพื่อเลือก",
   "ocr.dropzoneHint": "PDF, PNG, JPG, WebP (สูงสุด 20 MB)",
   "ocr.outputFormat": "รูปแบบผลลัพธ์",
   "ocr.formatDocx": "เอกสาร Word (.docx)",
@@ -209,7 +209,7 @@ const th: TranslationKeys = {
   // images-to-pdf
   "imagesToPdf.title": "รวมรูปภาพเป็น PDF",
   "imagesToPdf.subtitle": "เลือก 2-20 รูป ลากเพื่อจัดเรียง แล้วรวมเป็น PDF",
-  "imagesToPdf.dropzone": "คลิกหรือลากรูปภาพมาที่นี่",
+  "imagesToPdf.dropzone": "ลากไฟล์มาที่นี่ หรือคลิกเพื่อเลือก",
   "imagesToPdf.dropzoneHint": "PNG, JPG, WebP สูงสุด 20MB ต่อรูป ได้ถึง 20 รูป",
   "imagesToPdf.selected": "เลือกแล้ว {count} รูป (ลากเพื่อจัดเรียง)",
   "imagesToPdf.startMerge": "เริ่มรวม ({count} รูป)",
@@ -226,7 +226,7 @@ const th: TranslationKeys = {
 
   // PDF tools and shared task feedback
   "pdf.onlyPdf": "รองรับเฉพาะไฟล์ PDF",
-  "pdf.dropzone": "คลิกหรือลาก PDF มาที่นี่",
+  "pdf.dropzone": "ลากไฟล์มาที่นี่ หรือคลิกเพื่อเลือก",
   "pdf.maxSize": "สูงสุด 20 MB",
   "pdf.compress.subtitle": "ลดขนาดไฟล์ PDF",
   "pdf.compress.busy": "กำลังบีบอัด...",
@@ -280,6 +280,7 @@ const th: TranslationKeys = {
   "pdf.merge.hint": "PDF, PNG, JPG, WebP — ไฟล์ละไม่เกิน 20 MB สูงสุด {max} ไฟล์",
   "pdf.merge.selected": "เลือก {count} ไฟล์แล้ว (ใช้ลูกศรเรียงลำดับ)",
   "pdf.merge.moveUp": "เลื่อนขึ้น",
+  "pdf.merge.moveDown": "เลื่อนลง",
   "api.timeout": "คำขอหมดเวลา โปรดลองอีกครั้ง",
   "tool.cancelFailed": "ยกเลิกไม่สำเร็จ โปรดลองอีกครั้ง",
   "history.loadFailed": "โหลดประวัติไม่สำเร็จ โปรดลองอีกครั้ง",
@@ -307,6 +308,19 @@ const th: TranslationKeys = {
   "cancel.button": "ยกเลิก",
   "cancel.cancelled": "ยกเลิกงานแล้ว",
   "cancel.cannotCancel": "งานกำลังดำเนินการ ไม่สามารถยกเลิกได้",
+
+  // footer, hero eyebrow, inline delete confirm
+  "home.eyebrow": "ใช้งานในเบราว์เซอร์ ไม่ต้องติดตั้ง",
+  "footer.tagline": "แปลงและจัดการเอกสารได้ทันทีในเบราว์เซอร์",
+  "footer.tools": "เครื่องมือ",
+  "footer.account": "บัญชี",
+  "footer.rights": "© {year} Easy Convert AI",
+  "history.deleteTitle": "ลบบันทึกนี้? การกระทำนี้ไม่สามารถเลิกทำได้",
+  "history.count": "{count} รายการ",
+  "home.toolsLabel": "กลุ่มเครื่องมือ",
+  "tool.errorTitle": "ดำเนินการไม่สำเร็จ",
+  "common.language": "ภาษา",
+  "history.pagination": "การแบ่งหน้า",
 };
 
 export default th;

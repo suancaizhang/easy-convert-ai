@@ -7,7 +7,7 @@ const vi: TranslationKeys = {
   "nav.logout": "Đăng xuất",
   "nav.login": "Đăng nhập",
   "nav.register": "Đăng ký",
-  "nav.backHome": "← Quay lại trang chủ",
+  "nav.backHome": "Quay lại trang chủ",
 
   // home
   "home.hero": "Chuyển đổi tài liệu bằng AI",
@@ -80,13 +80,13 @@ const vi: TranslationKeys = {
   "convert.guestSuffix": " để có thêm.",
 
   // task type labels
-  "taskType.pdfToWord": "PDF sang Word",
-  "taskType.pdfToImage": "PDF sang Hình ảnh",
-  "taskType.wordToPdf": "Word sang PDF",
-  "taskType.excelToPdf": "Excel sang PDF",
-  "taskType.pptToPdf": "PPT sang PDF",
-  "taskType.imagesToPdf": "Hình ảnh sang PDF",
-  "taskType.ocrToWord": "Ảnh sang văn bản (OCR) → Word",
+  "taskType.pdfToWord": "PDF → Word",
+  "taskType.pdfToImage": "PDF → Hình ảnh",
+  "taskType.wordToPdf": "Word → PDF",
+  "taskType.excelToPdf": "Excel → PDF",
+  "taskType.pptToPdf": "PPT → PDF",
+  "taskType.imagesToPdf": "Hình ảnh → PDF",
+  "taskType.ocrToWord": "Ảnh thành văn bản",
 
   // task status labels
   "taskStatus.success": "Hoàn tất",
@@ -97,7 +97,7 @@ const vi: TranslationKeys = {
   // merge-images
   "merge.title": "Gộp ảnh thành PDF",
   "merge.subtitle": "Tối đa 20 ảnh PNG/JPG/WebP. Kéo để sắp xếp.",
-  "merge.dropzone": "Nhấp hoặc kéo ảnh vào đây",
+  "merge.dropzone": "Kéo thả file vào đây, hoặc nhấp để chọn",
   "merge.dropzoneHint": "PNG, JPG, WebP — tối đa 20 MB mỗi ảnh",
   "merge.startMerge": "Bắt đầu gộp ({count} ảnh)",
   "merge.merging": "Đang gộp, vui lòng đợi...",
@@ -176,7 +176,7 @@ const vi: TranslationKeys = {
   // ocr page
   "ocr.title": "OCR Hình ảnh / PDF",
   "ocr.subtitle": "Hỗ trợ hình ảnh và PDF. Xuất ra Word, văn bản thuần hoặc PDF tìm kiếm được.",
-  "ocr.dropzone": "Kéo thả tệp vào đây, hoặc nhấp để chọn",
+  "ocr.dropzone": "Kéo thả file vào đây, hoặc nhấp để chọn",
   "ocr.dropzoneHint": "PDF, PNG, JPG, WebP (tối đa 20 MB)",
   "ocr.outputFormat": "Định dạng đầu ra",
   "ocr.formatDocx": "Tài liệu Word (.docx)",
@@ -209,7 +209,7 @@ const vi: TranslationKeys = {
   // images-to-pdf
   "imagesToPdf.title": "Ghép ảnh thành PDF",
   "imagesToPdf.subtitle": "Chọn 2-20 ảnh, kéo để sắp xếp, sau đó ghép thành PDF",
-  "imagesToPdf.dropzone": "Nhấp hoặc kéo ảnh vào đây",
+  "imagesToPdf.dropzone": "Kéo thả file vào đây, hoặc nhấp để chọn",
   "imagesToPdf.dropzoneHint": "PNG, JPG, WebP, tối đa 20MB mỗi ảnh, tối đa 20 ảnh",
   "imagesToPdf.selected": "Đã chọn {count} ảnh (kéo để sắp xếp)",
   "imagesToPdf.startMerge": "Bắt đầu ghép ({count} ảnh)",
@@ -226,7 +226,7 @@ const vi: TranslationKeys = {
 
   // PDF tools and shared task feedback
   "pdf.onlyPdf": "Chỉ hỗ trợ tệp PDF",
-  "pdf.dropzone": "Nhấp hoặc kéo PDF vào đây",
+  "pdf.dropzone": "Kéo thả file vào đây, hoặc nhấp để chọn",
   "pdf.maxSize": "Tối đa 20 MB",
   "pdf.compress.subtitle": "Giảm kích thước tệp PDF",
   "pdf.compress.busy": "Đang nén...",
@@ -280,6 +280,7 @@ const vi: TranslationKeys = {
   "pdf.merge.hint": "PDF, PNG, JPG, WebP — tối đa 20 MB mỗi tệp, tối đa {max} tệp",
   "pdf.merge.selected": "Đã chọn {count} tệp (dùng mũi tên để sắp xếp)",
   "pdf.merge.moveUp": "Di chuyển lên",
+  "pdf.merge.moveDown": "Chuyển xuống",
   "api.timeout": "Yêu cầu hết thời gian. Vui lòng thử lại.",
   "tool.cancelFailed": "Hủy thất bại. Vui lòng thử lại.",
   "history.loadFailed": "Không tải được lịch sử. Vui lòng thử lại.",
@@ -307,6 +308,19 @@ const vi: TranslationKeys = {
   "cancel.button": "Hủy",
   "cancel.cancelled": "Đã hủy tác vụ",
   "cancel.cannotCancel": "Tác vụ đang xử lý, không thể hủy",
+
+  // footer, hero eyebrow, inline delete confirm
+  "home.eyebrow": "Chạy ngay trong trình duyệt. Không cần cài đặt.",
+  "footer.tagline": "Chuyển đổi và sắp xếp tài liệu ngay trong trình duyệt.",
+  "footer.tools": "Công cụ",
+  "footer.account": "Tài khoản",
+  "footer.rights": "© {year} Easy Convert AI",
+  "history.deleteTitle": "Xóa bản ghi này? Không thể hoàn tác.",
+  "history.count": "{count} bản ghi",
+  "home.toolsLabel": "Nhóm công cụ",
+  "tool.errorTitle": "Không thể hoàn tất",
+  "common.language": "Ngôn ngữ",
+  "history.pagination": "Phân trang",
 };
 
 export default vi;

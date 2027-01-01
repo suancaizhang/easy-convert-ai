@@ -7,7 +7,7 @@ const en: TranslationKeys = {
   "nav.logout": "Logout",
   "nav.login": "Login",
   "nav.register": "Sign up",
-  "nav.backHome": "← Back to home",
+  "nav.backHome": "Back to home",
 
   // home
   "home.hero": "AI-Powered Document Conversion",
@@ -46,7 +46,7 @@ const en: TranslationKeys = {
 
   // convert
   "convert.title": "Document Conversion",
-  "convert.dropzone": "Drop file here, or click to select",
+  "convert.dropzone": "Drop a file here, or click to choose",
   "convert.dropzoneHint": "Supports PDF, Word, Excel, PPT, PNG, JPG, WebP (max 20 MB)",
   "convert.dropzoneHintPreset": "Supports {formats} format (max 20 MB)",
   "convert.selectType": "Select conversion type",
@@ -80,13 +80,13 @@ const en: TranslationKeys = {
   "convert.guestSuffix": " for more.",
 
   // task type labels
-  "taskType.pdfToWord": "PDF to Word",
-  "taskType.pdfToImage": "PDF to Image",
-  "taskType.wordToPdf": "Word to PDF",
-  "taskType.excelToPdf": "Excel to PDF",
-  "taskType.pptToPdf": "PPT to PDF",
-  "taskType.imagesToPdf": "Images to PDF",
-  "taskType.ocrToWord": "Image to text (OCR) → Word",
+  "taskType.pdfToWord": "PDF → Word",
+  "taskType.pdfToImage": "PDF → Image",
+  "taskType.wordToPdf": "Word → PDF",
+  "taskType.excelToPdf": "Excel → PDF",
+  "taskType.pptToPdf": "PPT → PDF",
+  "taskType.imagesToPdf": "Images → PDF",
+  "taskType.ocrToWord": "Image to text",
 
   // task status labels
   "taskStatus.success": "Done",
@@ -97,7 +97,7 @@ const en: TranslationKeys = {
   // merge-images
   "merge.title": "Merge Images to PDF",
   "merge.subtitle": "Up to 20 PNG/JPG/WebP images. Drag to reorder.",
-  "merge.dropzone": "Click or drop images here",
+  "merge.dropzone": "Drop a file here, or click to choose",
   "merge.dropzoneHint": "PNG, JPG, WebP — max 20 MB each",
   "merge.startMerge": "Start merging ({count} images)",
   "merge.merging": "Merging, please wait...",
@@ -143,7 +143,7 @@ const en: TranslationKeys = {
 
   // login
   "login.title": "Login",
-  "login.subtitle": "Sign in to Easy Convert AI",
+  "login.subtitle": "Continue with Easy Convert AI",
   "login.email": "Email",
   "login.password": "Password",
   "login.passwordPlaceholder": "At least 6 characters",
@@ -176,7 +176,7 @@ const en: TranslationKeys = {
   // ocr page
   "ocr.title": "Image / PDF OCR",
   "ocr.subtitle": "Supports images and PDFs. Output as Word, plain text, or searchable PDF.",
-  "ocr.dropzone": "Drop file here, or click to select",
+  "ocr.dropzone": "Drop a file here, or click to choose",
   "ocr.dropzoneHint": "PDF, PNG, JPG, WebP (max 20 MB)",
   "ocr.outputFormat": "Output format",
   "ocr.formatDocx": "Word document (.docx)",
@@ -209,7 +209,7 @@ const en: TranslationKeys = {
   // images-to-pdf
   "imagesToPdf.title": "Merge Images to PDF",
   "imagesToPdf.subtitle": "Select 2-20 images, drag to reorder, then merge into one PDF",
-  "imagesToPdf.dropzone": "Click or drag images here",
+  "imagesToPdf.dropzone": "Drop a file here, or click to choose",
   "imagesToPdf.dropzoneHint": "PNG, JPG, WebP, max 20MB each, up to 20 images",
   "imagesToPdf.selected": "{count} selected (drag to reorder)",
   "imagesToPdf.startMerge": "Start Merge ({count} images)",
@@ -226,8 +226,8 @@ const en: TranslationKeys = {
 
   // PDF tools and shared task feedback
   "pdf.onlyPdf": "Only PDF files are supported",
-  "pdf.dropzone": "Click or drop a PDF here",
-  "pdf.maxSize": "Maximum 20 MB",
+  "pdf.dropzone": "Drop a file here, or click to choose",
+  "pdf.maxSize": "PDF only · Up to 20 MB each",
   "pdf.compress.subtitle": "Reduce PDF file size",
   "pdf.compress.busy": "Compressing...",
   "pdf.compress.done": "Compression complete!",
@@ -280,6 +280,7 @@ const en: TranslationKeys = {
   "pdf.merge.hint": "PDF, PNG, JPG, WebP — max 20 MB each, up to {max} files",
   "pdf.merge.selected": "{count} files selected (use arrows to reorder)",
   "pdf.merge.moveUp": "Move up",
+  "pdf.merge.moveDown": "Move down",
   "api.timeout": "Request timed out. Please retry.",
   "tool.cancelFailed": "Cancellation failed. Please retry.",
   "history.loadFailed": "Failed to load history. Please retry.",
@@ -307,6 +308,19 @@ const en: TranslationKeys = {
   "cancel.button": "Cancel",
   "cancel.cancelled": "Task cancelled",
   "cancel.cannotCancel": "Task already processing, cannot cancel",
+
+  // footer, hero eyebrow, inline delete confirm
+  "home.eyebrow": "Runs in your browser. Nothing to install.",
+  "footer.tagline": "Convert and tidy documents, right in your browser.",
+  "footer.tools": "Tools",
+  "footer.account": "Account",
+  "footer.rights": "© {year} Easy Convert AI",
+  "history.deleteTitle": "Delete this record? This cannot be undone.",
+  "history.count": "{count} records",
+  "home.toolsLabel": "Tool groups",
+  "tool.errorTitle": "That didn't work",
+  "common.language": "Language",
+  "history.pagination": "Pagination",
 };
 
 export default en;

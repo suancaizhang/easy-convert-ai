@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ImagesToPdfPage from "./page";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider, getTranslation } from "@/lib/i18n";
 
 const liveUrls = new Set<string>();
 let nextUrl = 0;
@@ -30,7 +30,7 @@ it("keeps only retained thumbnails alive after the file limit, removal, and navi
   expect(screen.queryByAltText("20.png")).not.toBeInTheDocument();
   expect(liveUrls).toEqual(new Set(screen.getAllByRole("img").map((image) => image.getAttribute("src"))));
 
-  fireEvent.click(screen.getAllByRole("button", { name: "×" })[0]);
+  fireEvent.click(screen.getAllByRole("button", { name: getTranslation("convert.removeFile") })[0]);
   expect(screen.queryByAltText("0.png")).not.toBeInTheDocument();
   expect(liveUrls).toEqual(new Set(screen.getAllByRole("img").map((image) => image.getAttribute("src"))));
 

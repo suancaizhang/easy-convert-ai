@@ -60,7 +60,7 @@ export function DocxPreview({ taskId }: DocxPreviewProps) {
 
   if (error) {
     return (
-      <div className="flex items-center justify-center py-12 text-red-500 text-sm">
+      <div className="flex items-center justify-center py-12 text-sm text-error-fg">
         {t("preview.loadFailed")}
       </div>
     );
@@ -75,7 +75,7 @@ export function DocxPreview({ taskId }: DocxPreviewProps) {
       )}
       <div
         ref={containerRef}
-        className="docx-container p-4 overflow-auto"
+        className="docx-container overflow-auto p-4 md:p-6 [&_.docx-wrapper]:bg-transparent [&_.docx-wrapper>section.docx]:my-0 [&_.docx-wrapper>section.docx]:rounded-sm [&_.docx-wrapper>section.docx]:border [&_.docx-wrapper>section.docx]:border-border [&_.docx-wrapper>section.docx]:shadow-md [&_.docx-wrapper>section.docx]:font-[family-name:var(--font-ui)]"
         style={{ minHeight: loading ? 0 : 200 }}
       />
     </div>
