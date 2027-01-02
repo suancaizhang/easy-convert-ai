@@ -16,7 +16,7 @@ export function LogoMark({ className }: { className?: string }) {
       <path
         d="M9.5 2.75h8.75a1.5 1.5 0 0 1 1.5 1.5v11.5a1.5 1.5 0 0 1-1.5 1.5h-1.25"
         fill="none"
-        stroke="var(--brand)"
+        stroke="rgb(var(--brand))"
         strokeOpacity={0.4}
         strokeWidth={1.75}
         strokeLinecap="round"
@@ -24,12 +24,12 @@ export function LogoMark({ className }: { className?: string }) {
       {/* 前面那张：墨青实心，右上角折起 */}
       <path
         d="M5.25 6.75h6.25l4.5 4.5v9a1.5 1.5 0 0 1-1.5 1.5h-9.25a1.5 1.5 0 0 1-1.5-1.5v-12a1.5 1.5 0 0 1 1.5-1.5Z"
-        fill="var(--brand)"
+        fill="rgb(var(--brand))"
       />
       {/* 折角 */}
       <path
         d="M11.5 6.75v3.25a1.25 1.25 0 0 0 1.25 1.25h3.25Z"
-        fill="var(--accent)"
+        fill="rgb(var(--accent))"
       />
     </svg>
   );

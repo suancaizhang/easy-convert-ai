@@ -51,45 +51,48 @@
 
 @layer base {
   :root {
+    /* 颜色令牌统一为 R G B 通道三元组（如 `--brand: 31 61 59`），
+       这样 Tailwind 才能用 `rgb(var(--brand) / <alpha-value>)` 合成透明度；
+       直接引用时请写成 rgb(var(--brand))。 */
     /* 纸面：由浅到深的三层暖灰纸色 */
-    --surface-page: #f4f2ec;
-    --surface-card: #fbfaf7;
-    --surface-well: #ecebe4;
-    --surface-dark: #1f3d3b;
+    --surface-page: 244 242 236;
+    --surface-card: 251 250 247;
+    --surface-well: 236 235 228;
+    --surface-dark: 31 61 59;
 
     /* 文字：四层墨色 */
-    --text-primary: #1c1b18;
-    --text-secondary: #44433e;
-    --text-tertiary: #615f58;
-    --text-muted: #6f6c64;
-    --text-faint: #7a7668;
-    --text-on-brand: #f6f4ee;
+    --text-primary: 28 27 24;
+    --text-secondary: 68 67 62;
+    --text-tertiary: 97 95 88;
+    --text-muted: 111 108 100;
+    --text-faint: 122 118 104;
+    --text-on-brand: 246 244 238;
 
     /* 品牌：墨青（ink teal） */
-    --brand: #1f3d3b;
-    --brand-hover: #183130;
-    --brand-light: #2e5755;
-    --brand-surface: #e4ebe8;
-    --brand-surface-strong: #cfdedb;
+    --brand: 31 61 59;
+    --brand-hover: 24 49 48;
+    --brand-light: 46 87 85;
+    --brand-surface: 228 235 232;
+    --brand-surface-strong: 207 222 219;
 
     /* 点缀：琥珀（只在"转换时刻"出现） */
-    --accent: #d9822b;
-    --accent-hover: #c4711f;
-    --accent-text: #9a5511;
-    --accent-surface: #f7e7d4;
+    --accent: 217 130 43;
+    --accent-hover: 196 113 31;
+    --accent-text: 154 85 17;
+    --accent-surface: 247 231 212;
 
     /* 边框：暖色发丝线 */
-    --border: #e4e1d8;
-    --border-soft: #ebe8e0;
-    --border-strong: #cbc6ba;
+    --border: 228 225 216;
+    --border-soft: 235 232 224;
+    --border-strong: 203 198 186;
 
     /* 功能色：与纸色同温 */
-    --success-bg: #e2eee1;
-    --success-fg: #2f6b3f;
-    --error-bg: #f6e2db;
-    --error-fg: #a63d2a;
-    --warning-bg: #f5ebd1;
-    --warning-fg: #7a5a14;
+    --success-bg: 226 238 225;
+    --success-fg: 47 107 63;
+    --error-bg: 246 226 219;
+    --error-fg: 166 61 42;
+    --warning-bg: 245 235 209;
+    --warning-fg: 122 90 20;
 
     /* 圆角 */
     --radius-sm: 6px;
@@ -98,7 +101,7 @@
     --radius-xl: 20px;
 
     /* 焦点环 */
-    --ring: rgba(31, 61, 59, 0.35);
+    --ring: rgb(var(--brand) / 0.35);
     /* 滑杆已填充比例，由组件按当前值写入 */
     --pct: 0%;
 
@@ -151,8 +154,8 @@
   }
 
   body {
-    background-color: var(--surface-page);
-    color: var(--text-primary);
+    background-color: rgb(var(--surface-page));
+    color: rgb(var(--text-primary));
     font-family: var(--font-ui);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -160,25 +163,25 @@
   }
 
   ::selection {
-    background: var(--brand-surface-strong);
-    color: var(--text-primary);
+    background: rgb(var(--brand-surface-strong));
+    color: rgb(var(--text-primary));
   }
 
   /* 键盘焦点：统一墨青焦点环，鼠标点击不显示 */
   :focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid rgb(var(--brand));
     outline-offset: 2px;
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--text-faint);
+    color: rgb(var(--text-faint));
   }
 
   /* 细滚动条，与纸色一致 */
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-color: rgb(var(--border-strong)) transparent;
   }
 }
 
@@ -201,7 +204,7 @@
   .range-input::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 999px;
-    background: linear-gradient(to right, var(--brand) var(--pct, 0%), var(--surface-well) var(--pct, 0%));
+    background: linear-gradient(to right, rgb(var(--brand)) var(--pct, 0%), rgb(var(--surface-well)) var(--pct, 0%));
   }
   .range-input::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -210,8 +213,8 @@
     height: 16px;
     margin-top: -6px;
     border-radius: 999px;
-    background: var(--brand);
-    border: 2.5px solid var(--surface-card);
+    background: rgb(var(--brand));
+    border: 2.5px solid rgb(var(--surface-card));
     box-shadow: 0 1px 3px rgba(58, 46, 28, 0.25);
     transition: transform 0.15s ease-out;
   }
@@ -221,19 +224,19 @@
   .range-input::-moz-range-track {
     height: 4px;
     border-radius: 999px;
-    background: var(--surface-well);
+    background: rgb(var(--surface-well));
   }
   .range-input::-moz-range-progress {
     height: 4px;
     border-radius: 999px;
-    background: var(--brand);
+    background: rgb(var(--brand));
   }
   .range-input::-moz-range-thumb {
     width: 16px;
     height: 16px;
     border-radius: 999px;
-    background: var(--brand);
-    border: 2.5px solid var(--surface-card);
+    background: rgb(var(--brand));
+    border: 2.5px solid rgb(var(--surface-card));
     box-shadow: 0 1px 3px rgba(58, 46, 28, 0.25);
   }
 }

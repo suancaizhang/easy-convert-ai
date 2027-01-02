@@ -87,8 +87,13 @@ function StatusBadge({ status, label }: { status: TaskStatusName; label: string 
   );
 }
 
+// 视觉规范要求 MM-DD HH:mm：Intl 在部分语言（如 zh-CN）下用 "/" 分隔，故取分段后自行拼接。
 function formatTime(iso: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+  const parts = new Intl.DateTimeFormat(locale, {
+    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).formatToParts(new Date(iso));
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}`;
 }
 
 function formatSize(bytes: number) {
@@ -254,19 +259,23 @@ export default function HistoryPage() {
                       isExpired && "bg-well/30"
                     )}
                   >
-                    <div className="flex items-center gap-4 px-4 py-4 md:px-5">
-                      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", isExpired ? "bg-well text-faint" : "bg-brand-surface text-brand")}>
-                        {glyph ? <ToolGlyph kind={glyph} size={28} /> : <FileText className="h-5 w-5" strokeWidth={1.75} />}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-primary">{item.filename}</p>
-                        <p className="mt-0.5 truncate text-xs text-muted">
-                          {item.task_type && TASK_TYPE_LABEL_KEYS[item.task_type] ? t(TASK_TYPE_LABEL_KEYS[item.task_type]) : item.task_type || "—"}
-                          {" · "}{formatSize(item.file_size)}
-                          {" · "}{formatTime(item.created_at, locale)}
-                        </p>
+                    {/* ≤640px 换成两行：首行「图标 + 文件名 + 类型·大小·日期」，次行右对齐状态徽章与操作按钮。
+                        原先三者挤在一行，会把文本列压到 74–152px，日期被 truncate 吃掉。 */}
+                    <div className="flex flex-col gap-2.5 px-4 py-4 md:flex-row md:items-center md:gap-4 md:px-5">
+                      <div className="flex min-w-0 items-center gap-3 md:flex-1 md:gap-4">
+                        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", isExpired ? "bg-well text-faint" : "bg-brand-surface text-brand")}>
+                          {glyph ? <ToolGlyph kind={glyph} size={28} /> : <FileText className="h-5 w-5" strokeWidth={1.75} />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-primary">{item.filename}</p>
+                          <p className="mt-0.5 truncate text-xs text-muted">
+                            {item.task_type && TASK_TYPE_LABEL_KEYS[item.task_type] ? t(TASK_TYPE_LABEL_KEYS[item.task_type]) : item.task_type || "—"}
+                            {" · "}{formatSize(item.file_size)}
+                            {" · "}{formatTime(item.created_at, locale)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center justify-end gap-2">
                         {isExpired && (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-well px-2.5 py-0.5 text-xs text-muted">
                             <span className="h-1.5 w-1.5 rounded-full border border-muted" aria-hidden="true" />

@@ -146,10 +146,10 @@ function OcrSource() {
     <>
       <path d={pagePath(x, y)} />
       <Mountain x={x} y={y} />
-      <rect x={x + 5.5} y={y + 1} width={10} height={8} rx={2} fill="var(--accent)" stroke="none" />
+      <rect x={x + 5.5} y={y + 1} width={10} height={8} rx={2} fill="rgb(var(--accent))" stroke="none" />
       <path
         d={`M${cx - 1.9} ${bottom}L${cx} ${top}L${cx + 1.9} ${bottom}M${cx - 1.1} ${bottom - 1.4}H${cx + 1.1}`}
-        stroke="var(--text-on-brand)"
+        stroke="rgb(var(--text-on-brand))"
         strokeWidth={1.1}
       />
     </>

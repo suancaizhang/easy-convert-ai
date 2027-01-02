@@ -66,13 +66,13 @@ function ScanningSheet() {
           <path d="M4.5 1.5H17l6.5 6.5v21a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-25a2 2 0 0 1 2-2Z" />
         </clipPath>
       </defs>
-      <path d="M4.5 1.5H17l6.5 6.5v21a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-25a2 2 0 0 1 2-2Z" fill="var(--surface-card)" stroke="var(--brand)" strokeWidth="1.5" />
-      <path d="M17 1.5v4.5a2 2 0 0 0 2 2h4.5" stroke="var(--brand)" strokeWidth="1.5" />
-      <g stroke="var(--brand)" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M4.5 1.5H17l6.5 6.5v21a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2v-25a2 2 0 0 1 2-2Z" fill="rgb(var(--surface-card))" stroke="rgb(var(--brand))" strokeWidth="1.5" />
+      <path d="M17 1.5v4.5a2 2 0 0 0 2 2h4.5" stroke="rgb(var(--brand))" strokeWidth="1.5" />
+      <g stroke="rgb(var(--brand))" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round">
         <path d="M7 12h10M7 16h10M7 20h7M7 24h9" />
       </g>
       <g clipPath="url(#tg-scan-clip)">
-        <rect className="animate-scan" y="0" width="28" height="7" fill="var(--brand)" fillOpacity="0.18" />
+        <rect className="animate-scan" y="0" width="28" height="7" fill="rgb(var(--brand))" fillOpacity="0.18" />
       </g>
     </svg>
   );
@@ -242,7 +242,9 @@ export function ToolPageLayout({
                   <AlertCircle className="h-7 w-7" strokeWidth={2} />
                 </div>
                 <h2 className="mt-5 font-content text-title-md text-primary">{t("tool.errorTitle")}</h2>
-                <p role="alert" className="mt-2 max-w-md text-sm leading-relaxed text-tertiary">
+                {/* 后端异常里常有长 trace id / URL 这类无空格长串：break-words 只在必要时断行，
+                    overflow-wrap:anywhere 还会收缩 min-content，避免段落把卡片撑宽后被裁掉。 */}
+                <p role="alert" className="mt-2 max-w-md break-words text-sm leading-relaxed text-tertiary [overflow-wrap:anywhere]">
                   {error}
                 </p>
                 <div className="mt-7 w-full max-w-sm space-y-2.5">
